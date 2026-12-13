@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VRMダンスステージ｜ブラウザでVRMを踊らせる</title>
+<meta name="description" content="VRMモデルをブラウザで読み込んで踊らせるページ。内蔵ダンス、MMDモーション（VMD）、VRM Animation（VRMA）、音楽ファイルに対応。ファイルは端末の中だけで処理され、送信されません。">
+<link rel="canonical" href="https://blueskyasteroid-cmd.github.io/vrm-dance-player/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="VRMダンスステージ">
+<meta property="og:description" content="ブラウザでVRMを踊らせる。内蔵ダンス／VMD／VRMA／音楽対応。">
+<meta property="og:url" content="https://blueskyasteroid-cmd.github.io/vrm-dance-player/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#171417">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23850c1c'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23e8e4dc'%3E%E2%99%AA%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"VRMダンスステージ","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"}}
+</script>
+<style>
+:root{
+  --ink:#171417; --paper:#e8e4dc; --crimson:#850c1c; --crimson2:#c1273f;
+  --purple:#563263; --panel:rgba(23,20,23,.82); --panel2:rgba(38,32,40,.88);
+  --line:rgba(232,228,220,.16); --muted:rgba(232,228,220,.66); --accent:#ff5d73;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block}
+header{position:fixed;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;
+  padding:14px 16px;pointer-events:none;z-index:5}
+h1{margin:0;font-size:20px;letter-spacing:.14em;font-weight:700;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+h1 small{display:block;font-size:11px;letter-spacing:.3em;color:var(--muted);margin-top:3px;font-weight:400}
+#status{pointer-events:none;max-width:min(46vw,420px);text-align:right;font-size:12px;line-height:1.6;
+  color:var(--paper);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#status .sub{color:var(--muted)}
+#panel{position:fixed;left:12px;top:76px;width:248px;max-height:calc(100dvh - 238px);overflow:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px 14px;
+  backdrop-filter:blur(10px);z-index:6;scrollbar-width:thin}
+#panel h2{font-size:11px;letter-spacing:.28em;color:var(--muted);margin:14px 0 8px;font-weight:600}
+#panel h2:first-child{margin-top:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--paper);
+  border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer;line-height:1.2}
+button:hover{border-color:rgba(232,228,220,.45)}
+button.on{background:var(--crimson);border-color:var(--crimson2);color:#fff}
+button.primary{background:var(--crimson);border-color:var(--crimson2);color:#fff;width:100%;padding:10px}
+button:disabled{opacity:.45;cursor:default}
+.filebtn{flex:1 1 100%;text-align:left}
+.filebtn b{display:block;font-size:13px}
+.filebtn span{display:block;font-size:11px;color:var(--muted);margin-top:2px;word-break:break-all}
+label.slider{display:block;font-size:12px;color:var(--muted);margin:8px 0 2px}
+label.slider output{float:right;color:var(--paper)}
+input[type=range]{width:100%;accent-color:var(--accent);margin:2px 0 4px}
+label.check{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.swatches{display:flex;gap:6px}
+.swatch{width:34px;height:26px;border-radius:8px;padding:0}
+.note{font-size:11px;line-height:1.7;color:var(--muted)}
+#transport{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:6;
+  width:min(860px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;padding:10px 14px;backdrop-filter:blur(10px)}
+#transport .top{display:flex;align-items:center;gap:10px}
+#playBtn{width:46px;height:46px;border-radius:50%;font-size:17px;flex:none;background:var(--crimson);
+  border-color:var(--crimson2);color:#fff}
+#seek{flex:1}
+#time{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#transport .bottom{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+#transport .bottom .spacer{flex:1}
+#transport label.slider{margin:0;display:flex;align-items:center;gap:6px}
+#transport input[type=range]{width:90px}
+#dropHint{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:20;
+  background:rgba(23,20,23,.72);border:3px dashed var(--accent);font-size:20px;letter-spacing:.1em;pointer-events:none}
+body.dragging #dropHint{display:flex}
+#toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%) translateY(8px);z-index:30;
+  background:rgba(23,20,23,.94);border:1px solid var(--line);border-radius:12px;padding:10px 16px;
+  font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:min(92vw,560px);text-align:center;line-height:1.6}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#panelToggle{display:none}
+@media (max-width:720px){
+  h1{font-size:16px}
+  #status{display:none}
+  #panel{top:auto;bottom:118px;left:10px;right:10px;width:auto;max-height:44dvh;display:none}
+  #panel.open{display:block}
+  #panelToggle{display:block;position:fixed;right:12px;top:14px;z-index:7;pointer-events:auto}
+  header{padding-right:96px}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3/lib/three-vrm.module.min.js",
+  "@pixiv/three-vrm-animation":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3/lib/three-vrm-animation.module.min.js"
+}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <h1>VRMダンスステージ<small>VRM DANCE STAGE</small></h1>
+  <div id="status"><div id="statusMain">マネキンが踊っています</div><div class="sub" id="statusSub">VRMファイルを落とすと、その子が踊ります</div></div>
+</header>
+<button id="panelToggle" type="button">設定</button>
+
+<aside id="panel">
+  <h2>ファイル</h2>
+  <div class="row">
+    <button class="filebtn" id="vrmBtn" type="button"><b>VRMモデルを選ぶ</b><span id="vrmName">未選択（マネキン表示中）</span></button>
+    <button class="filebtn" id="motionBtn" type="button"><b>モーションを選ぶ</b><span id="motionName">VMD（MMD）／VRMA 対応・未選択</span></button>
+    <button class="filebtn" id="audioBtn" type="button"><b>音楽を選ぶ</b><span id="audioName">mp3／wav／m4a・未選択</span></button>
+  </div>
+  <p class="note">画面へドラッグ＆ドロップでも読み込めます。ファイルはこの端末の中だけで処理され、どこへも送信されません。モデル・モーションの利用規約は配布元に従ってください。</p>
+
+  <h2>内蔵ダンス</h2>
+  <div class="row" id="danceRow">
+    <button type="button" data-dance="pop" class="on">ポップ</button>
+    <button type="button" data-dance="idol">アイドル</button>
+    <button type="button" data-dance="slow">ゆったり</button>
+    <button type="button" data-dance="idle">待機</button>
+  </div>
+  <label class="slider">テンポ <output id="bpmOut">128 BPM</output></label>
+  <input type="range" id="bpm" min="70" max="180" step="1" value="128">
+
+  <h2>表情</h2>
+  <label class="slider">笑顔 <output id="happyOut">35%</output></label>
+  <input type="range" id="happy" min="0" max="100" value="35">
+  <label class="slider">口（あ） <output id="aaOut">0%</output></label>
+  <input type="range" id="aa" min="0" max="100" value="0">
+  <label class="check"><input type="checkbox" id="blink" checked> 自動まばたき</label>
+  <label class="check"><input type="checkbox" id="lipsync" checked> 音楽で口パク</label>
+
+  <h2>カメラ・ステージ</h2>
+  <label class="check"><input type="checkbox" id="autoCam"> 自動カメラ</label>
+  <label class="check"><input type="checkbox" id="camMotion" checked> VMDのカメラモーションを使う</label>
+  <label class="check"><input type="checkbox" id="legIk" checked> VMDの足IKを解く</label>
+  <div class="swatches" id="bgRow">
+    <button type="button" class="swatch on" data-bg="crimson" style="background:linear-gradient(160deg,#3a0a12,#850c1c)" aria-label="深紅"></button>
+    <button type="button" class="swatch" data-bg="purple" style="background:linear-gradient(160deg,#241430,#563263)" aria-label="紫"></button>
+    <button type="button" class="swatch" data-bg="blue" style="background:linear-gradient(160deg,#0d2136,#2a6ea6)" aria-label="青"></button>
+    <button type="button" class="swatch" data-bg="white" style="background:linear-gradient(160deg,#cfc9bd,#e8e4dc)" aria-label="白"></button>
+    <button type="button" class="swatch" data-bg="black" style="background:linear-gradient(160deg,#000,#26222a)" aria-label="黒"></button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button type="button" id="camReset">カメラを正面へ</button>
+    <button type="button" id="shotBtn">写真を保存</button>
+    <button type="button" id="fullBtn">全画面</button>
+  </div>
+  <p class="note">ドラッグで回転、ピンチ／ホイールで拡大できます。VMDは表情モーフとカメラにも対応しています（髪・スカート等の物理ボーン、腕捩などは変換対象外です）。</p>
+</aside>
+
+<div id="transport">
+  <div class="top">
+    <button id="playBtn" type="button" aria-label="再生／一時停止">❚❚</button>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+    <div id="time">0:00 / 0:00</div>
+  </div>
+  <div class="bottom">
+    <button type="button" id="restartBtn">最初から</button>
+    <label class="check" style="padding:0"><input type="checkbox" id="loop" checked> ループ</label>
+    <label class="slider">速度 <output id="speedOut">1.00×</output>
+      <input type="range" id="speed" min="50" max="150" value="100"></label>
+    <div class="spacer"></div>
+    <label class="slider">音量 <output id="volOut">80%</output>
+      <input type="range" id="volume" min="0" max="100" value="80"></label>
+  </div>
+</div>
+
+<div id="dropHint">ここに落としてね</div>
+<div id="toast" role="status"></div>
+<input type="file" id="fileInput" hidden>
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+const $ = (id) => document.getElementById(id);
+const D2R = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+let toastTimer = 0;
+function toast(msg, ms = 3600) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function setStatus(main, sub = '') { $('statusMain').textContent = main; $('statusSub').textContent = sub; }
+
+/* ---------- scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+$('stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x1a0b10, 7, 16);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 60);
+const CAM_HOME = new THREE.Vector3(0, 1.32, innerWidth < 720 ? 4.9 : 3.55);
+camera.position.copy(CAM_HOME);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, 0);
+controls.enableDamping = true;
+controls.minDistance = 1.1; controls.maxDistance = 8;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+scene.add(new THREE.HemisphereLight(0xfff2e6, 0x33222e, 1.15));
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(2.2, 3.6, 2.6); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -2; key.shadow.camera.right = 2;
+key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+key.shadow.bias = -0.0004;
+scene.add(key);
+const rim = new THREE.PointLight(0xff5d73, 14, 9); rim.position.set(-2.4, 1.9, -2.2); scene.add(rim);
+const fill = new THREE.PointLight(0x9a7bff, 7, 9); fill.position.set(2.4, 1.2, -1.6); scene.add(fill);
+
+/* backdrop gradient dome */
+const domeUni = { top: { value: new THREE.Color(0x2a0a12) }, bottom: { value: new THREE.Color(0x850c1c) } };
+const dome = new THREE.Mesh(
+  new THREE.SphereGeometry(24, 32, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: domeUni,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP;' +
+      'void main(){ float h = clamp(normalize(vP).y * 0.5 + 0.5, 0.0, 1.0);' +
+      ' gl_FragColor = vec4(mix(bottom, top, pow(h, 1.4)), 1.0); }'
+  }));
+scene.add(dome);
+
+/* stage floor */
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x241d26, roughness: 0.55, metalness: 0.25 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.061; floor.receiveShadow = true; scene.add(floor);
+const platform = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.55, 1.68, 0.12, 64),
+  new THREE.MeshStandardMaterial({ color: 0x33262e, roughness: 0.35, metalness: 0.35 }));
+platform.position.y = -0.06; platform.receiveShadow = true; scene.add(platform);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xff5d73 });
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.012, 10, 96), ringMat);
+ring.rotation.x = Math.PI / 2; ring.position.y = 0.004; scene.add(ring);
+const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.007, 10, 80),
+  new THREE.MeshBasicMaterial({ color: 0xe8e4dc, transparent: true, opacity: 0.5 }));
+ring2.rotation.x = Math.PI / 2; ring2.position.y = 0.004; scene.add(ring2);
+
+/* sparkles */
+{
+  const n = 260, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 2 + Math.random() * 5, a = Math.random() * Math.PI * 2;
+    pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 3.4; pos[i * 3 + 2] = Math.sin(a) * r;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const dotCanvas = document.createElement('canvas'); dotCanvas.width = dotCanvas.height = 64;
+  const dctx = dotCanvas.getContext('2d');
+  const grad = dctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.4, 'rgba(255,255,255,0.7)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  dctx.fillStyle = grad; dctx.fillRect(0, 0, 64, 64);
+  const sparkles = new THREE.Points(g, new THREE.PointsMaterial({
+    color: 0xffd9de, size: 0.05, map: new THREE.CanvasTexture(dotCanvas),
+    transparent: true, opacity: 0.75, depthWrite: false }));
+  sparkles.name = 'sparkles'; scene.add(sparkles);
+}
+
+const THEMES = {
+  crimson: { top: 0x20060c, bottom: 0x850c1c, fog: 0x1a0b10, ring: 0xff5d73, rim: 0xff5d73, floor: 0x241d26 },
+  purple:  { top: 0x140a20, bottom: 0x563263, fog: 0x150d1e, ring: 0xc9a2ff, rim: 0xb388ff, floor: 0x211a2c },
+  blue:    { top: 0x081826, bottom: 0x2a6ea6, fog: 0x0b1a28, ring: 0x7fd4ff, rim: 0x5db9ff, floor: 0x1a2430 },
+  white:   { top: 0x8f887b, bottom: 0xe8e4dc, fog: 0xcfc9bd, ring: 0x850c1c, rim: 0xff8fa0, floor: 0xb8b0a2 },
+  black:   { top: 0x000000, bottom: 0x26222a, fog: 0x0a090c, ring: 0xe8e4dc, rim: 0xff5d73, floor: 0x171417 }
+};
+function setTheme(name) {
+  const t = THEMES[name]; if (!t) return;
+  domeUni.top.value.setHex(t.top); domeUni.bottom.value.setHex(t.bottom);
+  scene.fog.color.setHex(t.fog); ringMat.color.setHex(t.ring);
+  rim.color.setHex(t.rim); floorMat.color.setHex(t.floor);
+  document.querySelectorAll('#bgRow .swatch').forEach(b => b.classList.toggle('on', b.dataset.bg === name));
+}
+$('bgRow').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bg]'); if (b) setTheme(b.dataset.bg);
+});
+
+/* ---------- rig abstraction (mannequin / VRM share one pose format) ---------- */
+const BONES = ['hips','spine','chest','upperChest','neck','head',
+  'leftShoulder','leftUpperArm','leftLowerArm','leftHand',
+  'rightShoulder','rightUpperArm','rightLowerArm','rightHand',
+  'leftUpperLeg','leftLowerLeg','leftFoot','leftToes',
+  'rightUpperLeg','rightLowerLeg','rightFoot','rightToes',
+  'leftEye','rightEye'];
+const FINGERS = [];
+for (const side of ['left','right']) {
+  FINGERS.push(side+'ThumbMetacarpal', side+'ThumbProximal', side+'ThumbDistal');
+  for (const f of ['Index','Middle','Ring','Little'])
+    FINGERS.push(side+f+'Proximal', side+f+'Intermediate', side+f+'Distal');
+}
+const ALL_BONES = [...BONES, ...FINGERS];
+const STANDARD_HIPS_Y = 0.856;
+
+function limbMesh(from, to, r, mat) {
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length();
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 0.6), 6, 14), mat);
+  mesh.position.copy(from).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  mesh.castShadow = true;
+  return mesh;
+}
+function ball(r, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true;
+  return m;
+}
+
+function buildMannequin() {
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf3e3d3, roughness: 0.6 });
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x850c1c, roughness: 0.55 });
+  const cloth2 = new THREE.MeshStandardMaterial({ color: 0x171417, roughness: 0.6 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x2b1c22, roughness: 0.45 });
+  const root = new THREE.Group();
+  const bones = new Map();
+  const mk = (name, parent, x, y, z) => {
+    const o = new THREE.Object3D(); o.name = name; o.position.set(x, y, z);
+    parent.add(o); bones.set(name, o); return o;
+  };
+  const hips = mk('hips', root, 0, STANDARD_HIPS_Y, 0);
+  hips.add(ball(0.145, cloth2, 0, 0.01, 0, 1.12, 0.78, 0.86));
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.27, 0.24, 36, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x850c1c, roughness: 0.6, side: THREE.DoubleSide }));
+  skirt.position.y = -0.1; skirt.castShadow = true; hips.add(skirt);
+  const spine = mk('spine', hips, 0, 0.12, 0);
+  spine.add(limbMesh(new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(0, 0.13, 0), 0.105, cloth));
+  const chest = mk('chest', spine, 0, 0.14, 0);
+  chest.add(ball(0.14, cloth, 0, 0.045, 0, 1.16, 0.95, 0.8));
+  const upperChest = mk('upperChest', chest, 0, 0.1, 0);
+  const neck = mk('neck', upperChest, 0, 0.105, 0);
+  neck.add(limbMesh(new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(0, 0.07, 0), 0.045, skin));
+  const head = mk('head', neck, 0, 0.075, 0);
+  head.add(ball(0.135, skin, 0, 0.1, 0, 0.94, 1.05, 0.96));
+  const hair = ball(0.145, hairMat, 0, 0.135, -0.028, 1.0, 1.12, 1.0);
+  head.add(hair);
+  head.add(ball(0.07, hairMat, -0.125, -0.02, -0.02, 0.55, 1.7, 0.7));
+  head.add(ball(0.07, hairMat, 0.125, -0.02, -0.02, 0.55, 1.7, 0.7));
+  const ribbon = ball(0.045, cloth, 0.1, 0.24, 0.03, 1.5, 0.55, 0.8);
+  head.add(ribbon);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x241419 });
+  const eyeL = ball(0.016, eyeMat, 0.048, 0.1, 0.122, 0.8, 1.35, 0.5);
+  const eyeR = ball(0.016, eyeMat, -0.048, 0.1, 0.122, 0.8, 1.35, 0.5);
+  eyeL.castShadow = eyeR.castShadow = false;
+  head.add(eyeL, eyeR);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 20, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xa63a4a }));
+  mouth.position.set(0, 0.038, 0.126); mouth.rotation.z = Math.PI; head.add(mouth);
+  const cheekMat = new THREE.MeshBasicMaterial({ color: 0xffa7b3, transparent: true, opacity: 0.75 });
+  const cheekL = ball(0.026, cheekMat, 0.082, 0.055, 0.105, 1, 0.62, 0.4);
+  const cheekR = ball(0.026, cheekMat, -0.082, 0.055, 0.105, 1, 0.62, 0.4);
+  cheekL.castShadow = cheekR.castShadow = false;
+  head.add(cheekL, cheekR);
+
+  for (const side of ['left', 'right']) {
+    const s = side === 'left' ? 1 : -1;
+    const shoulder = mk(side + 'Shoulder', upperChest, s * 0.055, 0.075, 0);
+    const upperArm = mk(side + 'UpperArm', shoulder, s * 0.135, 0, 0);
+    upperArm.add(ball(0.062, cloth, 0, 0, 0));
+    upperArm.add(limbMesh(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 0.25, 0, 0), 0.047, skin));
+    const lowerArm = mk(side + 'LowerArm', upperArm, s * 0.25, 0, 0);
+    lowerArm.add(limbMesh(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * 0.23, 0, 0), 0.04, skin));
+    const hand = mk(side + 'Hand', lowerArm, s * 0.23, 0, 0);
+    hand.add(ball(0.05, skin, s * 0.045, 0, 0, 1.25, 0.72, 0.9));
+
+    const upperLeg = mk(side + 'UpperLeg', hips, s * 0.068, -0.024, 0);
+    upperLeg.add(limbMesh(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, -0.36, 0), 0.068, skin));
+    const lowerLeg = mk(side + 'LowerLeg', upperLeg, 0, -0.36, 0);
+    lowerLeg.add(limbMesh(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.36, 0), 0.05, skin));
+    lowerLeg.add(limbMesh(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, -0.36, 0), 0.054, cloth2));
+    const foot = mk(side + 'Foot', lowerLeg, 0, -0.36, 0);
+    const shoe = ball(0.062, cloth, 0, -0.075, 0.045, 0.85, 0.62, 1.75);
+    foot.add(shoe);
+    mk(side + 'Toes', foot, 0, -0.07, 0.11);
+  }
+  return { type: 'mannequin', root, bones, hipsRestY: STANDARD_HIPS_Y,
+           hipsRestPos: hips.position.clone(), hipsSign: new THREE.Vector3(1, 1, 1),
+           eyes: [eyeL, eyeR], mouth, vrm: null };
+}
+
+let rig = buildMannequin();
+scene.add(rig.root);
+
+const _ident = new THREE.Quaternion();
+function resetPose() {
+  for (const name of ALL_BONES) {
+    const node = rig.bones.get(name);
+    if (node) node.quaternion.copy(_ident);
+  }
+  const hips = rig.bones.get('hips');
+  if (hips) hips.position.copy(rig.hipsRestPos);
+}
+function applyPose(pose) {
+  for (const name of ALL_BONES) {
+    const node = rig.bones.get(name);
+    if (!node) continue;
+    const q = pose.rot[name];
+    node.quaternion.copy(q || _ident);
+  }
+  const hips = rig.bones.get('hips');
+  if (hips) {
+    if (pose.hipsPos) {
+      const scale = rig.hipsRestY / STANDARD_HIPS_Y;
+      const off = pose.hipsPos.clone();
+      off.y -= STANDARD_HIPS_Y;
+      off.multiplyScalar(scale).multiply(rig.hipsSign);
+      hips.position.copy(rig.hipsRestPos).add(off);
+    } else {
+      hips.position.copy(rig.hipsRestPos);
+    }
+  }
+}
+function emptyPose() { return { rot: {}, hipsPos: null, expr: {} }; }
+function eulerPose(map) {
+  const pose = emptyPose();
+  for (const [bone, e] of Object.entries(map)) {
+    pose.rot[bone] = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(e[0] * D2R, e[1] * D2R, e[2] * D2R, 'YXZ'));
+  }
+  return pose;
+}
+
+/* ---------- built-in dances (keyframed, looped) ---------- */
+const BASE = {
+  hips:[0,0,0], spine:[3,0,0], chest:[2,0,0], neck:[0,0,0], head:[-3,0,0],
+  leftShoulder:[0,0,-4], leftUpperArm:[0,0,-66], leftLowerArm:[0,-14,0], leftHand:[0,0,0],
+  rightShoulder:[0,0,4], rightUpperArm:[0,0,66], rightLowerArm:[0,14,0], rightHand:[0,0,0],
+  leftUpperLeg:[0,0,3], leftLowerLeg:[2,0,0], leftFoot:[-2,0,0],
+  rightUpperLeg:[0,0,-3], rightLowerLeg:[2,0,0], rightFoot:[-2,0,0]
+};
+const K = (beat, over, hips = [0, STANDARD_HIPS_Y, 0], yaw = 0) =>
+  ({ beat, pose: { ...BASE, ...over }, hips, yaw });
+
+const DANCES = {
+  idle: { beats: 4, happy: 0.1, keys: [
+    K(0, { spine:[4,0,2], head:[-4,6,3], leftUpperArm:[0,0,-64], rightUpperArm:[0,0,68] }, [0.012,0.852,0]),
+    K(1, { spine:[2,0,-2], head:[-2,-6,-3], leftUpperArm:[0,0,-68], rightUpperArm:[0,0,64] }, [-0.012,0.858,0]),
+    K(2, { spine:[4,0,2], head:[-5,10,4], leftUpperArm:[-6,0,-62], leftLowerArm:[0,-26,0], rightUpperArm:[0,0,68] }, [0.012,0.852,0]),
+    K(3, { spine:[2,0,-2], head:[-2,-8,-3], leftUpperArm:[0,0,-68], rightUpperArm:[-6,0,62], rightLowerArm:[0,26,0] }, [-0.012,0.858,0])
+  ]},
+  pop: { beats: 8, happy: 0.35, keys: [
+    K(0, { hips:[8,0,0], spine:[10,0,0], head:[-8,0,0],
+      leftUpperArm:[18,0,-52], rightUpperArm:[18,0,52],
+      leftUpperLeg:[-16,0,6], leftLowerLeg:[26,0,0], leftFoot:[-10,0,0],
+      rightUpperLeg:[-16,0,-6], rightLowerLeg:[26,0,0], rightFoot:[-10,0,0] }, [0,0.79,0]),
+    K(1, { spine:[-4,0,0], head:[6,0,0],
+      leftUpperArm:[0,0,58], leftLowerArm:[0,-8,0], rightUpperArm:[0,0,-58], rightLowerArm:[0,8,0],
+      leftUpperLeg:[6,0,14], leftLowerLeg:[4,0,0], rightUpperLeg:[6,0,-14], rightLowerLeg:[4,0,0] }, [0,0.93,0]),
+    K(2, { hips:[0,-14,5], spine:[6,-10,4], head:[-4,16,0],
+      leftUpperArm:[0,0,-30], leftLowerArm:[0,-70,0],
+      rightUpperArm:[0,82,14], rightLowerArm:[0,6,0],
+      leftUpperLeg:[-8,0,10], leftLowerLeg:[14,0,0], rightUpperLeg:[10,0,-4], rightLowerLeg:[6,0,0] }, [0.07,0.84,0]),
+    K(3, { hips:[0,14,-5], spine:[6,10,-4], head:[-4,-16,0],
+      rightUpperArm:[0,0,30], rightLowerArm:[0,70,0],
+      leftUpperArm:[0,-82,-14], leftLowerArm:[0,-6,0],
+      rightUpperLeg:[-8,0,-10], rightLowerLeg:[14,0,0], leftUpperLeg:[10,0,4], leftLowerLeg:[6,0,0] }, [-0.07,0.84,0]),
+    K(4, { spine:[12,0,0], head:[-10,0,6],
+      leftUpperArm:[-10,-20,-16], leftLowerArm:[0,-72,0],
+      rightUpperArm:[-10,20,16], rightLowerArm:[0,72,0],
+      leftUpperLeg:[-24,0,5], leftLowerLeg:[30,0,0], rightUpperLeg:[14,0,-5], rightLowerLeg:[10,0,0] }, [0,0.82,0.03]),
+    K(5, { spine:[-2,0,0], head:[4,0,-6],
+      leftUpperArm:[0,0,72], leftLowerArm:[0,-24,0],
+      rightUpperArm:[0,0,44], rightLowerArm:[0,58,0],
+      leftUpperLeg:[12,0,5], leftLowerLeg:[8,0,0], rightUpperLeg:[-30,0,-5], rightLowerLeg:[38,0,0] }, [0.04,0.88,0]),
+    K(6, { hips:[6,20,0], spine:[8,16,0], head:[-6,-22,0],
+      leftUpperArm:[0,-60,-20], leftLowerArm:[0,-84,0],
+      rightUpperArm:[10,0,58], rightLowerArm:[0,20,0],
+      leftUpperLeg:[-12,0,8], leftLowerLeg:[18,0,0], rightUpperLeg:[-4,0,-8], rightLowerLeg:[12,0,0] }, [-0.05,0.83,0]),
+    K(7, { hips:[6,-20,0], spine:[8,-16,0], head:[-6,22,0],
+      rightUpperArm:[0,60,20], rightLowerArm:[0,84,0],
+      leftUpperArm:[10,0,-58], leftLowerArm:[0,-20,0],
+      rightUpperLeg:[-12,0,-8], rightLowerLeg:[18,0,0], leftUpperLeg:[-4,0,8], leftLowerLeg:[12,0,0] }, [0.05,0.83,0])
+  ]},
+  idol: { beats: 8, happy: 0.55, keys: [
+    K(0, { head:[-4,0,7], leftUpperArm:[0,0,-58], leftLowerArm:[0,-30,0],
+      rightUpperArm:[-10,0,-58], rightLowerArm:[0,10,-32], rightHand:[0,0,18],
+      leftUpperLeg:[0,0,7], rightUpperLeg:[-10,0,-7], rightLowerLeg:[12,0,0] }, [0.03,0.85,0]),
+    K(1, { head:[-4,0,-7], rightUpperArm:[0,0,58], rightLowerArm:[0,30,0],
+      leftUpperArm:[-10,0,58], leftLowerArm:[0,-10,32], leftHand:[0,0,-18],
+      rightUpperLeg:[0,0,-7], leftUpperLeg:[-10,0,7], leftLowerLeg:[12,0,0] }, [-0.03,0.85,0]),
+    K(2, { spine:[-3,0,0], head:[5,0,0],
+      leftUpperArm:[0,-14,62], leftLowerArm:[0,-12,44],
+      rightUpperArm:[0,14,-62], rightLowerArm:[0,12,-44],
+      leftUpperLeg:[4,0,9], rightUpperLeg:[4,0,-9] }, [0,0.9,0]),
+    K(3, { spine:[8,0,0], head:[-8,0,0],
+      leftUpperArm:[0,-70,-34], leftLowerArm:[0,-52,0],
+      rightUpperArm:[0,70,34], rightLowerArm:[0,52,0],
+      leftUpperLeg:[-14,0,6], leftLowerLeg:[20,0,0], rightUpperLeg:[-14,0,-6], rightLowerLeg:[20,0,0] }, [0,0.82,0.04]),
+    K(4, { hips:[0,-12,4], head:[-3,18,5],
+      leftUpperArm:[0,0,-26], leftLowerArm:[0,-96,0],
+      rightUpperArm:[0,0,52], rightLowerArm:[0,88,0],
+      leftUpperLeg:[-6,0,12], rightUpperLeg:[8,0,-5], rightLowerLeg:[8,0,0] }, [0.08,0.85,0]),
+    K(5, { hips:[0,12,-4], head:[-3,-18,-5],
+      rightUpperArm:[0,0,26], rightLowerArm:[0,96,0],
+      leftUpperArm:[0,0,-52], leftLowerArm:[0,-88,0],
+      rightUpperLeg:[-6,0,-12], leftUpperLeg:[8,0,5], leftLowerLeg:[8,0,0] }, [-0.08,0.85,0]),
+    K(6, { spine:[4,0,0], head:[-4,0,0],
+      leftUpperArm:[0,0,-40], leftLowerArm:[0,-40,0],
+      rightUpperArm:[0,0,40], rightLowerArm:[0,40,0],
+      leftUpperLeg:[-8,0,6], leftLowerLeg:[14,0,0], rightUpperLeg:[-8,0,-6], rightLowerLeg:[14,0,0] }, [0,0.84,0], 0),
+    K(7, { spine:[-2,0,0], head:[4,0,8],
+      leftUpperArm:[0,0,64], leftLowerArm:[0,-20,0],
+      rightUpperArm:[0,0,-64], rightLowerArm:[0,20,0],
+      leftUpperLeg:[6,0,10], rightUpperLeg:[-18,0,-8], rightLowerLeg:[24,0,0] }, [0,0.89,0], 360)
+  ]},
+  slow: { beats: 8, happy: 0.25, keys: [
+    K(0, { spine:[3,0,5], head:[-3,10,7],
+      leftUpperArm:[0,-16,-38], leftLowerArm:[0,-22,0],
+      rightUpperArm:[6,0,70], rightLowerArm:[0,18,0],
+      leftUpperLeg:[-6,0,6], rightUpperLeg:[6,0,-5] }, [0.04,0.85,0], -8),
+    K(2, { spine:[1,0,-5], head:[-2,-12,-7],
+      rightUpperArm:[0,16,38], rightLowerArm:[0,22,0],
+      leftUpperArm:[6,0,-70], leftLowerArm:[0,-18,0],
+      rightUpperLeg:[-6,0,-6], leftUpperLeg:[6,0,5] }, [-0.04,0.85,0], 8),
+    K(4, { spine:[-4,0,0], head:[7,0,0],
+      leftUpperArm:[0,-10,68], leftLowerArm:[0,-10,26],
+      rightUpperArm:[0,10,-68], rightLowerArm:[0,10,-26],
+      leftUpperLeg:[3,0,8], rightUpperLeg:[3,0,-8] }, [0,0.88,0], 0),
+    K(6, { spine:[9,0,0], head:[-9,0,4],
+      leftUpperArm:[0,-46,-46], leftLowerArm:[0,-64,0],
+      rightUpperArm:[0,46,46], rightLowerArm:[0,64,0],
+      leftUpperLeg:[-12,0,6], leftLowerLeg:[16,0,0], rightUpperLeg:[-12,0,-6], rightLowerLeg:[16,0,0] }, [0,0.83,0.03], 0)
+  ]}
+};
+
+function sampleDance(name, t, bpm) {
+  const dance = DANCES[name] || DANCES.idle;
+  const beatFloat = ((t * bpm / 60) % dance.beats + dance.beats) % dance.beats;
+  const keys = dance.keys;
+  let a = keys[keys.length - 1], b = keys[0];
+  for (let i = 0; i < keys.length; i++) {
+    const cur = keys[i], nxt = keys[(i + 1) % keys.length];
+    const end = i + 1 < keys.length ? nxt.beat : dance.beats;
+    if (beatFloat >= cur.beat && beatFloat < end) { a = cur; b = nxt; break; }
+  }
+  const span = ((b.beat - a.beat) + dance.beats) % dance.beats || dance.beats;
+  let u = clamp((((beatFloat - a.beat) + dance.beats) % dance.beats) / span, 0, 1);
+  u = u * u * (3 - 2 * u);
+  const pose = emptyPose();
+  const bones = new Set([...Object.keys(a.pose), ...Object.keys(b.pose)]);
+  for (const bone of bones) {
+    const ea = a.pose[bone] || BASE[bone] || [0,0,0];
+    const eb = b.pose[bone] || BASE[bone] || [0,0,0];
+    pose.rot[bone] = new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      lerp(ea[0], eb[0], u) * D2R, lerp(ea[1], eb[1], u) * D2R, lerp(ea[2], eb[2], u) * D2R, 'YXZ'));
+  }
+  pose.hipsPos = new THREE.Vector3(
+    lerp(a.hips[0], b.hips[0], u), lerp(a.hips[1], b.hips[1], u), lerp(a.hips[2], b.hips[2], u));
+  if (name === 'pop') pose.hipsPos.y += Math.abs(Math.sin(Math.PI * beatFloat)) * 0.022;
+  if (name === 'idol') pose.hipsPos.y += Math.abs(Math.sin(Math.PI * beatFloat)) * 0.014;
+  pose.yaw = lerp(a.yaw, b.yaw, u) * D2R;
+  pose.expr = { happy: dance.happy };
+  pose.beat = beatFloat;
+  return pose;
+}
+
+/* ---------- VMD (MMD motion) parsing & conversion ---------- */
+const sjis = new TextDecoder('shift-jis');
+function readName(bytes, offset, len) {
+  let end = offset;
+  while (end < offset + len && bytes[end] !== 0) end++;
+  return sjis.decode(bytes.subarray(offset, end)).normalize('NFKC').trim();
+}
+function parseVmd(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  const magic = new TextDecoder('ascii').decode(bytes.subarray(0, 25));
+  if (!magic.startsWith('Vocaloid Motion Data')) throw new Error('VMDファイルではないようです');
+  let off = 50;
+  const need = (n) => { if (off + n > bytes.length) throw new Error('VMDファイルが途中で切れています'); };
+  const bones = new Map(), morphs = new Map(), cameraKeys = [];
+  let maxFrame = 0;
+  need(4); const boneCount = view.getUint32(off, true); off += 4;
+  for (let i = 0; i < boneCount; i++) {
+    need(111);
+    const name = readName(bytes, off, 15);
+    const frame = view.getUint32(off + 15, true);
+    const pos = new THREE.Vector3(
+      view.getFloat32(off + 19, true), view.getFloat32(off + 23, true), view.getFloat32(off + 27, true));
+    const quat = new THREE.Quaternion(
+      view.getFloat32(off + 31, true), view.getFloat32(off + 35, true),
+      view.getFloat32(off + 39, true), view.getFloat32(off + 43, true)).normalize();
+    const interp = bytes.slice(off + 47, off + 111);
+    off += 111;
+    if (!bones.has(name)) bones.set(name, []);
+    bones.get(name).push({ frame, pos, quat, interp });
+    maxFrame = Math.max(maxFrame, frame);
+  }
+  if (off + 4 <= bytes.length) {
+    const morphCount = view.getUint32(off, true); off += 4;
+    for (let i = 0; i < morphCount && off + 23 <= bytes.length; i++) {
+      const name = readName(bytes, off, 15);
+      const frame = view.getUint32(off + 15, true);
+      const weight = view.getFloat32(off + 19, true);
+      off += 23;
+      if (!morphs.has(name)) morphs.set(name, []);
+      morphs.get(name).push({ frame, weight });
+      maxFrame = Math.max(maxFrame, frame);
+    }
+  }
+  if (off + 4 <= bytes.length) {
+    const camCount = view.getUint32(off, true); off += 4;
+    for (let i = 0; i < camCount && off + 61 <= bytes.length; i++) {
+      cameraKeys.push({
+        frame: view.getUint32(off, true),
+        distance: view.getFloat32(off + 4, true),
+        pos: new THREE.Vector3(view.getFloat32(off + 8, true),
+          view.getFloat32(off + 12, true), view.getFloat32(off + 16, true)),
+        rot: new THREE.Vector3(view.getFloat32(off + 20, true),
+          view.getFloat32(off + 24, true), view.getFloat32(off + 28, true)),
+        interp: bytes.slice(off + 32, off + 56),
+        fov: view.getUint32(off + 56, true)
+      });
+      maxFrame = Math.max(maxFrame, cameraKeys[cameraKeys.length - 1].frame);
+      off += 61;
+    }
+  }
+  for (const track of [...bones.values(), ...morphs.values()])
+    track.sort((a, b) => a.frame - b.frame);
+  cameraKeys.sort((a, b) => a.frame - b.frame);
+  return { bones, morphs, cameraKeys, duration: Math.max(0.1, maxFrame / 30), maxFrame };
+}
+
+function bezierEase(u, x1, y1, x2, y2) {
+  if (u <= 0) return 0; if (u >= 1) return 1;
+  let lo = 0, hi = 1, t = u;
+  for (let i = 0; i < 24; i++) {
+    const mt = 1 - t;
+    const x = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
+    if (Math.abs(x - u) < 1e-5) break;
+    if (x < u) lo = t; else hi = t;
+    t = (lo + hi) / 2;
+  }
+  const mt = 1 - t;
+  return 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t;
+}
+function boneCurve(interp, channel, u) {
+  /* 64-byte layout: x1 row, y1 row, x2 row, y2 row (4 channels each).
+     x1 of Z / rotation lives in the shifted copies at [17] / [18]. */
+  let x1 = interp[channel];
+  if (channel === 2) x1 = interp[17];
+  if (channel === 3) x1 = interp[18];
+  return bezierEase(u, x1 / 127, interp[4 + channel] / 127,
+    interp[8 + channel] / 127, interp[12 + channel] / 127);
+}
+function findSegment(track, frame) {
+  if (!track || !track.length) return null;
+  if (frame <= track[0].frame) return { a: track[0], b: track[0], u: 0 };
+  const last = track[track.length - 1];
+  if (frame >= last.frame) return { a: last, b: last, u: 0 };
+  let lo = 0, hi = track.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (track[mid].frame <= frame) lo = mid; else hi = mid; }
+  const a = track[lo], b = track[hi];
+  return { a, b, u: (frame - a.frame) / Math.max(1, b.frame - a.frame) };
+}
+const ZERO_POS = new THREE.Vector3();
+function sampleBone(vmd, name, frame) {
+  const seg = findSegment(vmd.bones.get(name), frame);
+  if (!seg) return { pos: ZERO_POS, quat: _ident, exists: false };
+  const { a, b, u } = seg;
+  if (a === b || u === 0) return { pos: a.pos, quat: a.quat, exists: true };
+  const pos = new THREE.Vector3(
+    lerp(a.pos.x, b.pos.x, boneCurve(b.interp, 0, u)),
+    lerp(a.pos.y, b.pos.y, boneCurve(b.interp, 1, u)),
+    lerp(a.pos.z, b.pos.z, boneCurve(b.interp, 2, u)));
+  const quat = a.quat.clone().slerp(b.quat, boneCurve(b.interp, 3, u));
+  return { pos, quat, exists: true };
+}
+function sampleMorph(vmd, name, frame) {
+  const seg = findSegment(vmd.morphs.get(name), frame);
+  if (!seg) return null;
+  return lerp(seg.a.weight, seg.b.weight, seg.u);
+}
+
+const flipQ = (q) => new THREE.Quaternion(-q.x, -q.y, q.z, q.w);
+const ARM_A = 40 * D2R;
+function quatFromDownDir(dir, forward) {
+  const y = dir.clone().negate().normalize();
+  let z = forward.clone().addScaledVector(y, -forward.dot(y));
+  if (z.lengthSq() < 1e-6) z = new THREE.Vector3(0, 0, 1).addScaledVector(y, -y.z);
+  z.normalize();
+  const x = new THREE.Vector3().crossVectors(y, z).normalize();
+  z = new THREE.Vector3().crossVectors(x, y).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+const MORPH_MAP = {
+  'まばたき': 'blink', '笑い': 'happy', 'にこり': 'happy', 'にやり': 'happy',
+  '困る': 'sad', '悲しい': 'sad', '怒り': 'angry', 'びっくり': 'surprised', '驚き': 'surprised',
+  'あ': 'aa', 'い': 'ih', 'う': 'ou', 'え': 'ee', 'お': 'oh', 'わ': 'aa', '▲': 'aa'
+};
+const FINGER_MAP = [];
+for (const [jp, en] of [['左', 'left'], ['右', 'right']]) {
+  FINGER_MAP.push([jp + '親指0', en + 'ThumbMetacarpal'], [jp + '親指1', en + 'ThumbProximal'],
+    [jp + '親指2', en + 'ThumbDistal']);
+  for (const [fj, fe] of [['人指', 'Index'], ['中指', 'Middle'], ['薬指', 'Ring'], ['小指', 'Little']])
+    for (let i = 1; i <= 3; i++)
+      FINGER_MAP.push([jp + fj + i, en + fe + ['Proximal', 'Intermediate', 'Distal'][i - 1]]);
+}
+
+function poseFromVmd(vmd, t, useLegIk) {
+  const frame = t * 30;
+  const pose = emptyPose();
+  const get = (name) => sampleBone(vmd, name, frame);
+  const q = (name) => get(name).quat;
+  const mul = (...qs) => qs.reduce((acc, cur) => acc.multiply(cur), new THREE.Quaternion());
+
+  const hipsRotMmd = mul(q('全ての親').clone(), q('センター').clone(), q('グルーブ').clone(),
+    q('腰').clone(), q('下半身').clone());
+  const hipsRot = flipQ(hipsRotMmd);
+  pose.rot.hips = hipsRot;
+  pose.rot.spine = flipQ(mul(q('下半身').clone().invert(), q('上半身').clone()));
+  pose.rot.chest = flipQ(q('上半身2'));
+  if (vmd.bones.has('上半身3')) pose.rot.upperChest = flipQ(q('上半身3'));
+  pose.rot.neck = flipQ(q('首'));
+  pose.rot.head = flipQ(q('頭'));
+  if (vmd.bones.has('左目')) pose.rot.leftEye = flipQ(q('左目'));
+  if (vmd.bones.has('右目')) pose.rot.rightEye = flipQ(q('右目'));
+
+  const hipsPos = new THREE.Vector3(0, STANDARD_HIPS_Y, 0);
+  for (const name of ['全ての親', 'センター', 'グルーブ', '腰']) {
+    const p = get(name).pos;
+    hipsPos.x += p.x * 0.08; hipsPos.y += p.y * 0.08; hipsPos.z += -p.z * 0.08;
+  }
+  pose.hipsPos = hipsPos;
+
+  for (const [jp, en] of [['左', 'left'], ['右', 'right']]) {
+    const s = en === 'left' ? 1 : -1;
+    const RA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -s * ARM_A);
+    const RAinv = RA.clone().invert();
+    pose.rot[en + 'Shoulder'] = flipQ(q(jp + '肩'));
+    pose.rot[en + 'UpperArm'] = flipQ(mul(q(jp + '腕').clone(), RA.clone()));
+    pose.rot[en + 'LowerArm'] = flipQ(mul(RAinv.clone(), q(jp + 'ひじ').clone(), RA.clone()));
+    pose.rot[en + 'Hand'] = flipQ(mul(RAinv.clone(), q(jp + '手首').clone(), RA.clone()));
+
+    const ikTrack = vmd.bones.get(jp + '足IK');
+    const fkTrack = vmd.bones.get(jp + '足');
+    const useIk = useLegIk && ikTrack && ikTrack.length &&
+      (ikTrack.length > 1 || !fkTrack || fkTrack.length <= 1);
+    if (useIk) {
+      const ik = get(jp + '足IK');
+      const allParent = get('全ての親').pos;
+      const rootPos = hipsPos.clone().add(
+        new THREE.Vector3(s * 0.068, -0.024, 0).applyQuaternion(hipsRot));
+      const target = new THREE.Vector3(s * 0.068, 0.112, 0).add(new THREE.Vector3(
+        (ik.pos.x + allParent.x) * 0.08, (ik.pos.y + allParent.y) * 0.08,
+        -(ik.pos.z + allParent.z) * 0.08));
+      const L1 = 0.36, L2 = 0.36;
+      const toTarget = target.clone().sub(rootPos);
+      const dist = clamp(toTarget.length(), 0.05, L1 + L2 - 0.001);
+      const dir = toTarget.normalize();
+      const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist);
+      const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+      const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(hipsRot);
+      let pole = forward.clone().addScaledVector(dir, -forward.dot(dir));
+      if (pole.lengthSq() < 1e-6) pole = new THREE.Vector3(0, 0, 1);
+      pole.normalize();
+      const knee = rootPos.clone().addScaledVector(dir, a).addScaledVector(pole, h);
+      const ankle = rootPos.clone().addScaledVector(dir, dist);
+      const upperWorld = quatFromDownDir(knee.clone().sub(rootPos).normalize(), forward);
+      const lowerWorld = quatFromDownDir(ankle.clone().sub(knee).normalize(), forward);
+      const footWorld = flipQ(ik.quat);
+      pose.rot[en + 'UpperLeg'] = hipsRot.clone().invert().multiply(upperWorld);
+      pose.rot[en + 'LowerLeg'] = upperWorld.clone().invert().multiply(lowerWorld);
+      pose.rot[en + 'Foot'] = lowerWorld.clone().invert().multiply(footWorld);
+    } else {
+      pose.rot[en + 'UpperLeg'] = flipQ(q(jp + '足'));
+      pose.rot[en + 'LowerLeg'] = flipQ(q(jp + 'ひざ'));
+      pose.rot[en + 'Foot'] = flipQ(q(jp + '足首'));
+      if (vmd.bones.has(jp + 'つま先')) pose.rot[en + 'Toes'] = flipQ(q(jp + 'つま先'));
+    }
+  }
+  for (const [jp, en] of FINGER_MAP) {
+    if (!vmd.bones.has(jp)) continue;
+    const s = en.startsWith('left') ? 1 : -1;
+    const RA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -s * ARM_A);
+    pose.rot[en] = flipQ(mul(RA.clone().invert(), q(jp).clone(), RA.clone()));
+  }
+  for (const [jp, en] of Object.entries(MORPH_MAP)) {
+    const w = sampleMorph(vmd, jp, frame);
+    if (w !== null) pose.expr[en] = Math.max(pose.expr[en] || 0, clamp(w, 0, 1));
+  }
+  return pose;
+}
+
+function cameraFromVmd(vmd, t) {
+  if (!vmd.cameraKeys.length) return null;
+  const seg = findSegment(vmd.cameraKeys, t * 30);
+  const { a, b, u } = seg;
+  const ease = (ch) => {
+    const it = b.interp;
+    return bezierEase(u, it[ch * 4] / 127, it[ch * 4 + 1] / 127, it[ch * 4 + 2] / 127, it[ch * 4 + 3] / 127);
+  };
+  const pos = new THREE.Vector3(
+    lerp(a.pos.x, b.pos.x, ease(0)), lerp(a.pos.y, b.pos.y, ease(1)), lerp(a.pos.z, b.pos.z, ease(2)));
+  const rotU = ease(3);
+  const rot = new THREE.Vector3(
+    lerp(a.rot.x, b.rot.x, rotU), lerp(a.rot.y, b.rot.y, rotU), lerp(a.rot.z, b.rot.z, rotU));
+  const distance = Math.abs(lerp(a.distance, b.distance, ease(4))) * 0.08;
+  const fov = clamp(lerp(a.fov, b.fov, ease(5)), 12, 90);
+  const target = new THREE.Vector3(pos.x * 0.08, pos.y * 0.08 + 0.1, -pos.z * 0.08);
+  const yaw = rot.y, pitch = clamp(-rot.x, -1.2, 1.2);
+  const offset = new THREE.Vector3(
+    Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
+    .multiplyScalar(Math.max(0.4, distance));
+  return { target, position: target.clone().add(offset), fov };
+}
+
+/* ---------- state & transport ---------- */
+const state = {
+  mode: 'dance', dance: 'pop', bpm: 128, playing: true,
+  rawTime: 0, time: 0, speed: 1, loop: true,
+  vmd: null, vmdName: '', vrmaAnim: null, vrmaName: '', vrmaDuration: 0,
+  mixer: null, action: null, pendingVrma: null, audioName: ''
+};
+const audio = $('audio');
+let audioCtx = null, gainNode = null, analyser = null, lipLevel = 0;
+function ensureAudioGraph() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaElementSource(audio);
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = $('volume').value / 100;
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
+    src.connect(gainNode); gainNode.connect(audioCtx.destination); gainNode.connect(analyser);
+  } catch (e) { /* volume falls back to element volume */ }
+}
+function motionDuration() {
+  if (state.mode === 'vmd' && state.vmd) return state.vmd.duration;
+  if (state.mode === 'vrma' && state.vrmaDuration) return state.vrmaDuration;
+  if (audio.src && isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+  return Infinity;
+}
+function fmtTime(s) {
+  if (!isFinite(s)) return '--:--';
+  s = Math.max(0, Math.floor(s));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function setPlaying(play) {
+  state.playing = play;
+  $('playBtn').textContent = play ? '❚❚' : '▶';
+  if (audio.src) {
+    if (play) { ensureAudioGraph(); audio.play().catch(() => {}); }
+    else audio.pause();
+  }
+}
+function seekTo(t) {
+  const dur = motionDuration();
+  state.rawTime = clamp(t, 0, isFinite(dur) ? dur : t);
+  state.time = state.rawTime;
+  if (audio.src && isFinite(audio.duration))
+    audio.currentTime = clamp(t, 0, Math.max(0, audio.duration - 0.05));
+}
+$('playBtn').addEventListener('click', () => setPlaying(!state.playing));
+$('restartBtn').addEventListener('click', () => { seekTo(0); setPlaying(true); });
+$('loop').addEventListener('change', (e) => { state.loop = e.target.checked; audio.loop = false; });
+$('speed').addEventListener('input', (e) => {
+  state.speed = e.target.value / 100;
+  $('speedOut').textContent = state.speed.toFixed(2) + '×';
+  audio.playbackRate = state.speed;
+});
+$('volume').addEventListener('input', (e) => {
+  $('volOut').textContent = e.target.value + '%';
+  if (gainNode) gainNode.gain.value = e.target.value / 100;
+  else audio.volume = e.target.value / 100;
+});
+let seekDragging = false;
+$('seek').addEventListener('pointerdown', () => { seekDragging = true; });
+addEventListener('pointerup', () => { seekDragging = false; });
+$('seek').addEventListener('input', (e) => {
+  const dur = motionDuration();
+  if (isFinite(dur)) seekTo(e.target.value / 1000 * dur);
+});
+audio.addEventListener('ended', () => {
+  if (state.loop) { seekTo(0); if (state.playing) audio.play().catch(() => {}); }
+  else setPlaying(false);
+});
+
+/* ---------- UI wiring ---------- */
+$('danceRow').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-dance]'); if (!b) return;
+  state.dance = b.dataset.dance; state.mode = 'dance';
+  document.querySelectorAll('#danceRow button').forEach(x => x.classList.toggle('on', x === b));
+  setStatus('内蔵ダンス「' + b.textContent + '」', rig.type === 'vrm' ? '' : 'VRMファイルを落とすと、その子が踊ります');
+  setPlaying(true);
+});
+$('bpm').addEventListener('input', (e) => {
+  state.bpm = +e.target.value; $('bpmOut').textContent = state.bpm + ' BPM';
+});
+$('happy').addEventListener('input', (e) => { $('happyOut').textContent = e.target.value + '%'; });
+$('aa').addEventListener('input', (e) => { $('aaOut').textContent = e.target.value + '%'; });
+$('panelToggle').addEventListener('click', () => $('panel').classList.toggle('open'));
+$('camReset').addEventListener('click', () => {
+  $('autoCam').checked = false;
+  camera.position.copy(CAM_HOME); controls.target.set(0, 0.92, 0);
+  camera.fov = 40; camera.updateProjectionMatrix();
+});
+$('shotBtn').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  renderer.domElement.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'vrm-dance-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+});
+$('fullBtn').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
+renderer.domElement.addEventListener('pointerdown', () => {
+  if ($('autoCam').checked) $('autoCam').checked = false;
+});
+
+/* ---------- file loading ---------- */
+const fileInput = $('fileInput');
+let pickKind = '';
+function pick(kind, accept) { pickKind = kind; fileInput.accept = accept; fileInput.value = ''; fileInput.click(); }
+$('vrmBtn').addEventListener('click', () => pick('vrm', '.vrm'));
+$('motionBtn').addEventListener('click', () => pick('motion', '.vmd,.vrma'));
+$('audioBtn').addEventListener('click', () => pick('audio', 'audio/*,.mp3,.wav,.m4a,.ogg,.flac'));
+fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFiles([...fileInput.files]); });
+
+let dragDepth = 0;
+addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  if (e.dataTransfer.files.length) handleFiles([...e.dataTransfer.files]);
+});
+
+async function handleFiles(files) {
+  const order = (f) => {
+    const ext = f.name.split('.').pop().toLowerCase();
+    return ext === 'vrm' ? 0 : (ext === 'vmd' || ext === 'vrma') ? 1 : 2;
+  };
+  for (const file of files.sort((a, b) => order(a) - order(b))) {
+    try { await handleFile(file); }
+    catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
+  }
+}
+async function handleFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext === 'vrm') return loadVrm(file);
+  if (ext === 'vmd') return loadVmd(file);
+  if (ext === 'vrma') return loadVrma(file);
+  if (['mp3','wav','m4a','ogg','flac','aac'].includes(ext) || file.type.startsWith('audio/'))
+    return loadAudio(file);
+  if (ext === 'pmx' || ext === 'pmd')
+    throw new Error('PMX／PMDモデルには未対応です。VRMモデルを選んでください');
+  throw new Error('対応していない形式です（.vrm / .vmd / .vrma / 音楽ファイル）');
+}
+function loadAudio(file) {
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.src = URL.createObjectURL(file);
+  audio.playbackRate = state.speed;
+  state.audioName = file.name;
+  $('audioName').textContent = file.name;
+  seekTo(0); setPlaying(true);
+  toast('音楽「' + file.name + '」を読み込みました');
+}
+async function loadVmd(file) {
+  const vmd = parseVmd(await file.arrayBuffer());
+  state.vmd = vmd; state.vmdName = file.name; state.mode = 'vmd';
+  document.querySelectorAll('#danceRow button').forEach(x => x.classList.remove('on'));
+  $('motionName').textContent = file.name + '（VMD・' + fmtTime(vmd.duration) + '）';
+  const extras = [vmd.morphs.size ? '表情' : '', vmd.cameraKeys.length ? 'カメラ' : ''].filter(Boolean).join('・');
+  setStatus('MMDモーション再生中', file.name + (extras ? '（' + extras + 'あり）' : ''));
+  seekTo(0); setPlaying(true);
+  toast('VMD「' + file.name + '」を読み込みました（' + fmtTime(vmd.duration) + '）');
+}
+
+let vrmaModule = null;
+async function loadVrma(file) {
+  const buffer = await file.arrayBuffer();
+  if (!vrmaModule) vrmaModule = await import('@pixiv/three-vrm-animation');
+  const loader = new GLTFLoader();
+  loader.register((parser) => new vrmaModule.VRMAnimationLoaderPlugin(parser));
+  const url = URL.createObjectURL(new Blob([buffer]));
+  try {
+    const gltf = await loader.loadAsync(url);
+    const anim = gltf.userData.vrmAnimations && gltf.userData.vrmAnimations[0];
+    if (!anim) throw new Error('VRMAの中にアニメーションが見つかりません');
+    state.vrmaAnim = anim; state.vrmaName = file.name; state.vrmaDuration = anim.duration;
+    $('motionName').textContent = file.name + '（VRMA・' + fmtTime(anim.duration) + '）';
+    if (rig.type === 'vrm') { startVrma(); seekTo(0); setPlaying(true); }
+    else {
+      state.pendingVrma = true;
+      toast('VRMAを読み込みました。VRMモデルを選ぶと踊り始めます', 6000);
+    }
+  } finally { URL.revokeObjectURL(url); }
+}
+function startVrma() {
+  if (!state.vrmaAnim || rig.type !== 'vrm') return;
+  resetPose();
+  state.mixer = new THREE.AnimationMixer(rig.vrm.scene);
+  const clip = vrmaModule.createVRMAnimationClip(state.vrmaAnim, rig.vrm);
+  state.action = state.mixer.clipAction(clip);
+  state.action.play();
+  state.mode = 'vrma';
+  document.querySelectorAll('#danceRow button').forEach(x => x.classList.remove('on'));
+  setStatus('VRMAモーション再生中', state.vrmaName);
+}
+
+async function loadVrm(file) {
+  setStatus('VRMを読み込んでいます…', file.name);
+  const loader = new GLTFLoader();
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  const url = URL.createObjectURL(file);
+  let gltf;
+  try { gltf = await loader.loadAsync(url); }
+  finally { URL.revokeObjectURL(url); }
+  const vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error('VRMとして読めませんでした');
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons(gltf.scene);
+  const isVrm0 = !!(vrm.meta && (vrm.meta.metaVersion === '0' || vrm.meta.metaVersion === 0));
+  VRMUtils.rotateVRM0(vrm);
+  vrm.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+
+  scene.remove(rig.root);
+  if (rig.vrm) rig.root.traverse((o) => {
+    if (o.isMesh) { o.geometry?.dispose(); }
+  });
+  const bones = new Map();
+  for (const name of ALL_BONES) {
+    const node = vrm.humanoid.getNormalizedBoneNode(name);
+    if (node) bones.set(name, node);
+  }
+  scene.add(vrm.scene);
+  vrm.scene.updateMatrixWorld(true);
+  const hipsNode = bones.get('hips');
+  const hipsWorld = new THREE.Vector3();
+  if (hipsNode) hipsNode.getWorldPosition(hipsWorld);
+  rig = {
+    type: 'vrm', root: vrm.scene, bones, vrm,
+    hipsRestY: hipsWorld.y > 0.2 ? hipsWorld.y : STANDARD_HIPS_Y,
+    hipsRestPos: hipsNode ? hipsNode.position.clone() : new THREE.Vector3(),
+    hipsSign: isVrm0 ? new THREE.Vector3(-1, 1, -1) : new THREE.Vector3(1, 1, 1),
+    rootBaseYaw: vrm.scene.rotation.y, eyes: null, mouth: null
+  };
+  if (vrm.lookAt) vrm.lookAt.target = camera;
+  const box = new THREE.Box3().setFromObject(vrm.scene);
+  const height = clamp(box.max.y - box.min.y, 0.8, 2.6);
+  controls.target.set(0, height * 0.55, 0);
+  camera.position.set(0, height * 0.72, height * 2.15 * clamp(1.15 / camera.aspect, 1, 1.85));
+  CAM_HOME.copy(camera.position);
+  const modelName = (vrm.meta && (vrm.meta.name || vrm.meta.title)) || file.name;
+  $('vrmName').textContent = file.name;
+  setStatus(modelName + ' が踊っています', isVrm0 ? 'VRM 0.x' : 'VRM 1.0');
+  toast('VRM「' + modelName + '」を読み込みました');
+  if (state.pendingVrma && state.vrmaAnim) { state.pendingVrma = false; startVrma(); seekTo(0); }
+  else if (state.mode === 'vrma' && state.vrmaAnim) startVrma();
+  setPlaying(true);
+}
+
+/* ---------- expressions ---------- */
+function updateExpressions(pose, nowSec) {
+  const expr = (pose && pose.expr) || {};
+  let blink = expr.blink || 0;
+  if ($('blink').checked) {
+    const phase = nowSec % 3.7;
+    if (phase < 0.22) blink = Math.max(blink, Math.sin(phase / 0.22 * Math.PI));
+  }
+  let aa = expr.aa;
+  if (aa === undefined) {
+    aa = $('aa').value / 100;
+    if ($('lipsync').checked && analyser && audio.src && !audio.paused)
+      aa = Math.max(aa, clamp(lipLevel * 2.4, 0, 0.9));
+  }
+  const values = {
+    happy: clamp($('happy').value / 100 * 0.75 + (expr.happy || 0) * 0.85, 0, 1),
+    sad: expr.sad || 0, angry: expr.angry || 0, surprised: expr.surprised || 0,
+    relaxed: expr.relaxed || 0, blink: clamp(blink, 0, 1),
+    aa: clamp(aa, 0, 1), ih: expr.ih || 0, ou: expr.ou || 0, ee: expr.ee || 0, oh: expr.oh || 0
+  };
+  if (rig.vrm && rig.vrm.expressionManager) {
+    const em = rig.vrm.expressionManager;
+    for (const [name, v] of Object.entries(values)) {
+      if (!em.getExpression || em.getExpression(name)) em.setValue(name, v);
+    }
+  }
+  if (rig.eyes) for (const eye of rig.eyes) eye.scale.y = 1.35 * (1 - values.blink * 0.88);
+  if (rig.mouth) {
+    rig.mouth.scale.set(1 + values.happy * 0.5, 0.6 + values.aa * 1.6 + values.happy * 0.4, 1);
+  }
+  return values;
+}
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock();
+const sparkles = scene.getObjectByName('sparkles');
+let firstFrame = true;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now() / 1000;
+
+  if (analyser && audio.src && !audio.paused) {
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(data);
+    let sum = 0; const n = Math.min(48, data.length);
+    for (let i = 2; i < n; i++) sum += data[i];
+    lipLevel = lerp(lipLevel, sum / Math.max(1, n - 2) / 255, 0.35);
+  } else lipLevel = lerp(lipLevel, 0, 0.1);
+
+  if (state.playing) {
+    if (audio.src && !audio.paused) state.rawTime = audio.currentTime;
+    else if (!audio.src) state.rawTime += dt * state.speed;
+    else state.rawTime += dt * state.speed;
+  }
+  const dur = motionDuration();
+  if (isFinite(dur) && dur > 0) {
+    if (state.rawTime >= dur) {
+      if (state.loop) {
+        if (!audio.src) state.rawTime %= dur;
+      } else if (state.playing) {
+        state.rawTime = dur; setPlaying(false);
+      }
+    }
+    state.time = state.loop ? state.rawTime % dur : Math.min(state.rawTime, dur);
+  } else {
+    state.time = state.rawTime;
+  }
+
+  let pose = null;
+  if (state.mode === 'vrma' && state.action && state.mixer) {
+    rig.root.rotation.y = rig.rootBaseYaw || 0;
+    state.action.time = state.time;
+    state.mixer.update(0);
+    pose = emptyPose();
+  } else if (state.mode === 'vmd' && state.vmd) {
+    pose = poseFromVmd(state.vmd, state.time, $('legIk').checked);
+    applyPose(pose);
+    rig.root.rotation.y = (rig.rootBaseYaw || 0) + (pose.yaw || 0);
+  } else {
+    pose = sampleDance(state.dance, state.time, state.bpm);
+    applyPose(pose);
+    rig.root.rotation.y = (rig.rootBaseYaw || 0) + (pose.yaw || 0);
+  }
+  updateExpressions(pose, now);
+  if (rig.vrm) {
+    if (rig.vrm.lookAt) rig.vrm.lookAt.target = state.mode === 'vmd' ? null : camera;
+    rig.vrm.update(state.playing ? dt : dt * 0.5);
+  }
+
+  /* camera */
+  const vmdCam = (state.mode === 'vmd' && state.vmd && $('camMotion').checked)
+    ? cameraFromVmd(state.vmd, state.time) : null;
+  if (vmdCam) {
+    controls.enabled = false;
+    camera.position.copy(vmdCam.position);
+    camera.lookAt(vmdCam.target);
+    if (Math.abs(camera.fov - vmdCam.fov) > 0.1) {
+      camera.fov = vmdCam.fov; camera.updateProjectionMatrix();
+    }
+  } else if ($('autoCam').checked) {
+    controls.enabled = false;
+    const a = now * 0.22;
+    const radius = 3.1 + Math.sin(now * 0.35) * 0.55;
+    camera.position.set(Math.sin(a) * radius, 1.25 + Math.sin(now * 0.5) * 0.35, Math.cos(a) * radius);
+    camera.lookAt(0, 0.92, 0);
+    if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
+  } else {
+    controls.enabled = true;
+    if (camera.fov !== 40 && state.mode !== 'vmd') { camera.fov = 40; camera.updateProjectionMatrix(); }
+    controls.update();
+  }
+
+  /* stage pulse */
+  const beatPhase = (state.time * state.bpm / 60) % 1;
+  const pulse = state.mode === 'dance' ? Math.pow(1 - beatPhase, 2) : clamp(lipLevel * 2, 0, 1);
+  ring.scale.setScalar(1 + pulse * 0.035);
+  rim.intensity = 12 + pulse * 10;
+  if (sparkles) sparkles.rotation.y = now * 0.02;
+
+  if (!seekDragging) {
+    $('seek').value = isFinite(dur) && dur > 0 ? Math.round(state.time / dur * 1000) : 0;
+  }
+  $('seek').disabled = !isFinite(dur);
+  $('time').textContent = fmtTime(state.time) + ' / ' + fmtTime(dur);
+
+  renderer.render(scene, camera);
+  if (firstFrame) { firstFrame = false; window.__ready = true; }
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+addEventListener('pointerdown', () => {
+  if (audio.src) ensureAudioGraph();
+  if (audio.src && state.playing && audio.paused) audio.play().catch(() => {});
+}, { passive: true });
+
+/* URL parameters (also used for screenshot checks) */
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('dance') && DANCES[params.get('dance')]) {
+    state.dance = params.get('dance');
+    document.querySelectorAll('#danceRow button').forEach(x =>
+      x.classList.toggle('on', x.dataset.dance === state.dance));
+  }
+  if (params.get('bpm')) {
+    state.bpm = clamp(+params.get('bpm') || 128, 70, 180);
+    $('bpm').value = state.bpm; $('bpmOut').textContent = state.bpm + ' BPM';
+  }
+  if (params.get('bg')) setTheme(params.get('bg'));
+  if (params.get('t')) { state.rawTime = +params.get('t') || 0; state.time = state.rawTime; }
+  if (params.get('paused')) setPlaying(false);
+  if (params.get('hideui')) {
+    $('panel').style.display = 'none'; $('transport').style.display = 'none';
+    document.querySelector('header').style.display = 'none';
+  }
+  const cam = params.get('cam');
+  if (cam === 'side') camera.position.set(3.55, 1.32, 0);
+  if (cam === 'back') camera.position.set(0, 1.32, -3.55);
+  if (cam === 'close') { camera.position.set(0, 1.45, 1.7); controls.target.set(0, 1.15, 0); }
+  if (cam === 'top') camera.position.set(0, 4.2, 2.2);
+}
+window.__stageTest = { state, scene, camera, renderer, sampleDance, parseVmd, poseFromVmd,
+  seekTo, setPlaying, getRig: () => rig };
+animate();
+</script>
+</body>
+</html>
