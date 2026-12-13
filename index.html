@@ -107,7 +107,7 @@ body.dragging #dropHint{display:flex}
   <h2>ファイル</h2>
   <div class="row">
     <button class="filebtn" id="vrmBtn" type="button"><b>VRMモデルを選ぶ</b><span id="vrmName">未選択（マネキン表示中）</span></button>
-    <button class="filebtn" id="motionBtn" type="button"><b>モーションを選ぶ</b><span id="motionName">VMD（MMD）／VRMA 対応・未選択</span></button>
+    <button class="filebtn" id="motionBtn" type="button"><b>モーションを選ぶ</b><span id="motionName">VMD（複数・zip合体可）／VRMA・未選択</span></button>
     <button class="filebtn" id="audioBtn" type="button"><b>音楽を選ぶ</b><span id="audioName">mp3／wav／m4a・未選択</span></button>
   </div>
   <p class="note">画面へドラッグ＆ドロップでも読み込めます。ファイルはこの端末の中だけで処理され、どこへも送信されません。モデル・モーションの利用規約は配布元に従ってください。</p>
@@ -131,7 +131,16 @@ body.dragging #dropHint{display:flex}
   <label class="check"><input type="checkbox" id="lipsync" checked> 音楽で口パク</label>
 
   <h2>カメラ・ステージ</h2>
-  <label class="check"><input type="checkbox" id="autoCam"> 自動カメラ</label>
+  <label class="check"><input type="checkbox" id="autoCam"> 自動カメラワーク</label>
+  <label class="slider">カメラの動き</label>
+  <select id="camStyle" style="width:100%;padding:8px;border-radius:10px;background:var(--panel2);color:var(--paper);border:1px solid var(--line)">
+    <option value="mv" selected>MV風カット割り</option>
+    <option value="orbit">ゆったり回る</option>
+    <option value="dolly">寄って引く</option>
+    <option value="low">ローアングル</option>
+  </select>
+  <label class="slider">モーションずれ調整 <output id="offsetOut">0.00秒</output></label>
+  <input type="range" id="motionOffset" min="-200" max="200" step="5" value="0">
   <label class="check"><input type="checkbox" id="camMotion" checked> VMDのカメラモーションを使う</label>
   <label class="check"><input type="checkbox" id="legIk" checked> VMDの足IKを解く</label>
   <div class="swatches" id="bgRow">
@@ -140,13 +149,14 @@ body.dragging #dropHint{display:flex}
     <button type="button" class="swatch" data-bg="blue" style="background:linear-gradient(160deg,#0d2136,#2a6ea6)" aria-label="青"></button>
     <button type="button" class="swatch" data-bg="white" style="background:linear-gradient(160deg,#cfc9bd,#e8e4dc)" aria-label="白"></button>
     <button type="button" class="swatch" data-bg="black" style="background:linear-gradient(160deg,#000,#26222a)" aria-label="黒"></button>
+    <button type="button" class="swatch" data-bg="dokuhebi" style="background:linear-gradient(160deg,#06150c,#1d7a3a 55%,#563263)" aria-label="ドクヘビ（毒緑×紫）"></button>
   </div>
   <div class="row" style="margin-top:10px">
     <button type="button" id="camReset">カメラを正面へ</button>
     <button type="button" id="shotBtn">写真を保存</button>
     <button type="button" id="fullBtn">全画面</button>
   </div>
-  <p class="note">ドラッグで回転、ピンチ／ホイールで拡大できます。VMDは表情モーフとカメラにも対応しています（髪・スカート等の物理ボーン、腕捩などは変換対象外です）。</p>
+  <p class="note">ドラッグで回転、ピンチ／ホイールで拡大できます。VMDは表情モーフとカメラにも対応。モーション・カメラ・表情が別ファイルのときは、まとめて選ぶ／zipのまま落とすと合体します（髪・スカート等の物理ボーン、腕捩などは変換対象外です）。</p>
 </aside>
 
 <div id="transport">
@@ -168,7 +178,7 @@ body.dragging #dropHint{display:flex}
 
 <div id="dropHint">ここに落としてね</div>
 <div id="toast" role="status"></div>
-<input type="file" id="fileInput" hidden>
+<input type="file" id="fileInput" hidden multiple>
 <audio id="audio" preload="auto" playsinline></audio>
 
 <script type="module">
@@ -269,18 +279,36 @@ ring2.rotation.x = Math.PI / 2; ring2.position.y = 0.004; scene.add(ring2);
   sparkles.name = 'sparkles'; scene.add(sparkles);
 }
 
+/* neon stage decor (shown on dokuhebi theme) */
+const decorMat = new THREE.MeshBasicMaterial({ color: 0x7dff6a });
+const decorMat2 = new THREE.MeshBasicMaterial({ color: 0xc9a2ff });
+const decor = new THREE.Group();
+for (let i = 0; i < 8; i++) {
+  const a = i / 8 * Math.PI * 2 + Math.PI / 8;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.6, 0.045), i % 2 ? decorMat2 : decorMat);
+  bar.position.set(Math.sin(a) * 2.35, 1.3, Math.cos(a) * 2.35);
+  decor.add(bar);
+}
+const backRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.025, 10, 96), decorMat);
+backRing.position.set(0, 1.55, -2.2); decor.add(backRing);
+const backRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.016, 10, 96), decorMat2);
+backRing2.position.set(0, 1.55, -2.25); decor.add(backRing2);
+decor.visible = false; scene.add(decor);
+
 const THEMES = {
   crimson: { top: 0x20060c, bottom: 0x850c1c, fog: 0x1a0b10, ring: 0xff5d73, rim: 0xff5d73, floor: 0x241d26 },
   purple:  { top: 0x140a20, bottom: 0x563263, fog: 0x150d1e, ring: 0xc9a2ff, rim: 0xb388ff, floor: 0x211a2c },
   blue:    { top: 0x081826, bottom: 0x2a6ea6, fog: 0x0b1a28, ring: 0x7fd4ff, rim: 0x5db9ff, floor: 0x1a2430 },
   white:   { top: 0x8f887b, bottom: 0xe8e4dc, fog: 0xcfc9bd, ring: 0x850c1c, rim: 0xff8fa0, floor: 0xb8b0a2 },
-  black:   { top: 0x000000, bottom: 0x26222a, fog: 0x0a090c, ring: 0xe8e4dc, rim: 0xff5d73, floor: 0x171417 }
+  black:   { top: 0x000000, bottom: 0x26222a, fog: 0x0a090c, ring: 0xe8e4dc, rim: 0xff5d73, floor: 0x171417 },
+  dokuhebi:{ top: 0x04120a, bottom: 0x14532d, fog: 0x071a10, ring: 0x7dff6a, rim: 0x9dff57, floor: 0x10241a, decor: true }
 };
 function setTheme(name) {
   const t = THEMES[name]; if (!t) return;
   domeUni.top.value.setHex(t.top); domeUni.bottom.value.setHex(t.bottom);
   scene.fog.color.setHex(t.fog); ringMat.color.setHex(t.ring);
   rim.color.setHex(t.rim); floorMat.color.setHex(t.floor);
+  decor.visible = !!t.decor;
   document.querySelectorAll('#bgRow .swatch').forEach(b => b.classList.toggle('on', b.dataset.bg === name));
 }
 $('bgRow').addEventListener('click', (e) => {
@@ -822,7 +850,7 @@ const state = {
   mode: 'dance', dance: 'pop', bpm: 128, playing: true,
   rawTime: 0, time: 0, speed: 1, loop: true,
   vmd: null, vmdName: '', vrmaAnim: null, vrmaName: '', vrmaDuration: 0,
-  mixer: null, action: null, pendingVrma: null, audioName: ''
+  mixer: null, action: null, pendingVrma: null, audioName: '', motionOffset: 0
 };
 const audio = $('audio');
 let audioCtx = null, gainNode = null, analyser = null, lipLevel = 0;
@@ -899,6 +927,10 @@ $('danceRow').addEventListener('click', (e) => {
 $('bpm').addEventListener('input', (e) => {
   state.bpm = +e.target.value; $('bpmOut').textContent = state.bpm + ' BPM';
 });
+$('motionOffset').addEventListener('input', (e) => {
+  state.motionOffset = +e.target.value / 100;
+  $('offsetOut').textContent = (state.motionOffset >= 0 ? '+' : '') + state.motionOffset.toFixed(2) + '秒';
+});
 $('happy').addEventListener('input', (e) => { $('happyOut').textContent = e.target.value + '%'; });
 $('aa').addEventListener('input', (e) => { $('aaOut').textContent = e.target.value + '%'; });
 $('panelToggle').addEventListener('click', () => $('panel').classList.toggle('open'));
@@ -929,7 +961,7 @@ const fileInput = $('fileInput');
 let pickKind = '';
 function pick(kind, accept) { pickKind = kind; fileInput.accept = accept; fileInput.value = ''; fileInput.click(); }
 $('vrmBtn').addEventListener('click', () => pick('vrm', '.vrm'));
-$('motionBtn').addEventListener('click', () => pick('motion', '.vmd,.vrma'));
+$('motionBtn').addEventListener('click', () => pick('motion', '.vmd,.vrma,.zip'));
 $('audioBtn').addEventListener('click', () => pick('audio', 'audio/*,.mp3,.wav,.m4a,.ogg,.flac'));
 fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFiles([...fileInput.files]); });
 
@@ -942,12 +974,94 @@ addEventListener('drop', (e) => {
   if (e.dataTransfer.files.length) handleFiles([...e.dataTransfer.files]);
 });
 
+function mergeVmds(list) {
+  const bones = new Map(), morphs = new Map();
+  let cameraKeys = [], maxFrame = 0;
+  for (const v of list) {
+    for (const [name, keys] of v.bones) {
+      if (!bones.has(name)) bones.set(name, []);
+      bones.get(name).push(...keys);
+    }
+    for (const [name, keys] of v.morphs) {
+      if (!morphs.has(name)) morphs.set(name, []);
+      morphs.get(name).push(...keys);
+    }
+    if (v.cameraKeys.length > cameraKeys.length) cameraKeys = v.cameraKeys;
+    maxFrame = Math.max(maxFrame, Math.round(v.duration * 30));
+  }
+  const dedupeSort = (keys) => {
+    keys.sort((a, b) => a.frame - b.frame);
+    return keys.filter((k, i) => i === keys.length - 1 || keys[i + 1].frame !== k.frame);
+  };
+  for (const [name, keys] of bones) bones.set(name, dedupeSort(keys));
+  for (const [name, keys] of morphs) morphs.set(name, dedupeSort(keys));
+  return { bones, morphs, cameraKeys, duration: maxFrame / 30 };
+}
+async function unzipFiles(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('zipファイルとして読めませんでした');
+  const count = view.getUint16(eocd + 10, true);
+  let off = view.getUint32(eocd + 16, true);
+  const out = [];
+  const dec = new TextDecoder('utf-8');
+  for (let n = 0; n < count; n++) {
+    if (view.getUint32(off, true) !== 0x02014b50) break;
+    const method = view.getUint16(off + 10, true);
+    const compSize = view.getUint32(off + 20, true);
+    const nameLen = view.getUint16(off + 28, true);
+    const extraLen = view.getUint16(off + 30, true);
+    const commentLen = view.getUint16(off + 32, true);
+    const localOff = view.getUint32(off + 42, true);
+    const name = dec.decode(buf.subarray(off + 46, off + 46 + nameLen));
+    off += 46 + nameLen + extraLen + commentLen;
+    const base = name.split('/').pop();
+    if (!base || name.endsWith('/')) continue;
+    if (!/\.(vmd|vrma|vrm|mp3|wav|m4a|ogg|flac|aac)$/i.test(base)) continue;
+    const lNameLen = view.getUint16(localOff + 26, true);
+    const lExtraLen = view.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = buf.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = comp.slice();
+    else if (method === 8) {
+      const stream = new Blob([comp]).stream()
+        .pipeThrough(new DecompressionStream('deflate-raw'));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    } else throw new Error('対応していないzip圧縮形式です（パスワード付きzipは解凍してから落としてください）');
+    out.push(new File([data], base));
+  }
+  if (!out.length) throw new Error('zipの中にVMD／VRM／音楽ファイルが見つかりませんでした');
+  return out;
+}
 async function handleFiles(files) {
+  const expanded = [];
+  for (const file of files) {
+    if (/\.zip$/i.test(file.name)) {
+      try { expanded.push(...await unzipFiles(file)); }
+      catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
+    } else expanded.push(file);
+  }
   const order = (f) => {
     const ext = f.name.split('.').pop().toLowerCase();
     return ext === 'vrm' ? 0 : (ext === 'vmd' || ext === 'vrma') ? 1 : 2;
   };
-  for (const file of files.sort((a, b) => order(a) - order(b))) {
+  const sorted = expanded.sort((a, b) => order(a) - order(b));
+  const vmdFiles = sorted.filter(f => /\.vmd$/i.test(f.name));
+  const others = sorted.filter(f => !/\.vmd$/i.test(f.name));
+  for (const file of others.filter(f => order(f) === 0)) {
+    try { await handleFile(file); }
+    catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
+  }
+  if (vmdFiles.length) {
+    try { await loadVmdFiles(vmdFiles); }
+    catch (err) { console.error(err); toast('VMDを読み込めませんでした：' + err.message, 6000); }
+  }
+  for (const file of others.filter(f => order(f) !== 0)) {
     try { await handleFile(file); }
     catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
   }
@@ -972,16 +1086,20 @@ function loadAudio(file) {
   seekTo(0); setPlaying(true);
   toast('音楽「' + file.name + '」を読み込みました');
 }
-async function loadVmd(file) {
-  const vmd = parseVmd(await file.arrayBuffer());
-  state.vmd = vmd; state.vmdName = file.name; state.mode = 'vmd';
+async function loadVmdFiles(files) {
+  const parsed = [];
+  for (const f of files) parsed.push(parseVmd(await f.arrayBuffer()));
+  const vmd = parsed.length === 1 ? parsed[0] : mergeVmds(parsed);
+  const label = files.length === 1 ? files[0].name : files.length + 'ファイル合体（' + files.map(f => f.name).join('＋') + '）';
+  state.vmd = vmd; state.vmdName = label; state.mode = 'vmd';
   document.querySelectorAll('#danceRow button').forEach(x => x.classList.remove('on'));
-  $('motionName').textContent = file.name + '（VMD・' + fmtTime(vmd.duration) + '）';
+  $('motionName').textContent = label + '（VMD・' + fmtTime(vmd.duration) + '）';
   const extras = [vmd.morphs.size ? '表情' : '', vmd.cameraKeys.length ? 'カメラ' : ''].filter(Boolean).join('・');
-  setStatus('MMDモーション再生中', file.name + (extras ? '（' + extras + 'あり）' : ''));
+  setStatus('MMDモーション再生中', label + (extras ? '（' + extras + 'あり）' : ''));
   seekTo(0); setPlaying(true);
-  toast('VMD「' + file.name + '」を読み込みました（' + fmtTime(vmd.duration) + '）');
+  toast('VMDを読み込みました（' + fmtTime(vmd.duration) + (extras ? '・' + extras + 'あり' : '') + '）');
 }
+async function loadVmd(file) { return loadVmdFiles([file]); }
 
 let vrmaModule = null;
 async function loadVrma(file) {
@@ -1136,14 +1254,15 @@ function animate() {
     state.time = state.rawTime;
   }
 
+  const motionTime = Math.max(0, state.time + (state.mode === 'dance' ? 0 : state.motionOffset));
   let pose = null;
   if (state.mode === 'vrma' && state.action && state.mixer) {
     rig.root.rotation.y = rig.rootBaseYaw || 0;
-    state.action.time = state.time;
+    state.action.time = motionTime;
     state.mixer.update(0);
     pose = emptyPose();
   } else if (state.mode === 'vmd' && state.vmd) {
-    pose = poseFromVmd(state.vmd, state.time, $('legIk').checked);
+    pose = poseFromVmd(state.vmd, motionTime, $('legIk').checked);
     applyPose(pose);
     rig.root.rotation.y = (rig.rootBaseYaw || 0) + (pose.yaw || 0);
   } else {
@@ -1159,7 +1278,7 @@ function animate() {
 
   /* camera */
   const vmdCam = (state.mode === 'vmd' && state.vmd && $('camMotion').checked)
-    ? cameraFromVmd(state.vmd, state.time) : null;
+    ? cameraFromVmd(state.vmd, motionTime) : null;
   if (vmdCam) {
     controls.enabled = false;
     camera.position.copy(vmdCam.position);
@@ -1169,11 +1288,44 @@ function animate() {
     }
   } else if ($('autoCam').checked) {
     controls.enabled = false;
-    const a = now * 0.22;
-    const radius = 3.1 + Math.sin(now * 0.35) * 0.55;
-    camera.position.set(Math.sin(a) * radius, 1.25 + Math.sin(now * 0.5) * 0.35, Math.cos(a) * radius);
-    camera.lookAt(0, 0.92, 0);
-    if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
+    const style = $('camStyle').value;
+    let ang = 0, radius = 3.1, height = 1.25, targetY = 0.92, fov = 40;
+    if (style === 'orbit') {
+      ang = now * 0.22; radius = 3.1 + Math.sin(now * 0.35) * 0.55;
+      height = 1.25 + Math.sin(now * 0.5) * 0.35;
+    } else if (style === 'dolly') {
+      ang = Math.sin(now * 0.18) * 0.7;
+      radius = 2.7 + Math.sin(now * 0.45) * 1.0;
+      height = 1.3 + Math.sin(now * 0.3) * 0.25; targetY = 0.95;
+    } else if (style === 'low') {
+      ang = now * 0.16; radius = 2.9;
+      height = 0.5 + Math.sin(now * 0.4) * 0.12; targetY = 1.05; fov = 46;
+    } else { /* mv: cut every 4 beats, blend at the head of each shot */
+      const shots = [
+        [0, 2.6, 1.35, 1.05, 42], [55, 3.1, 1.1, 0.9, 40],
+        [-35, 3.3, 0.55, 1.0, 46], [0, 4.1, 1.3, 0.9, 38],
+        [120, 3.5, 1.6, 0.9, 40], [-70, 2.9, 1.45, 1.0, 42],
+        [20, 3.7, 2.4, 0.75, 40], [0, 3.0, 1.2, 0.95, 44]
+      ];
+      const beatSec = 60 / state.bpm, shotSec = beatSec * 4;
+      const idx = Math.floor(state.time / shotSec) % shots.length;
+      const prev = shots[(idx + shots.length - 1) % shots.length];
+      const cur = shots[idx];
+      const blend = clamp((state.time % shotSec) / 0.35, 0, 1);
+      const ease = blend * blend * (3 - 2 * blend);
+      let dAng = cur[0] - prev[0];
+      dAng = ((dAng + 540) % 360) - 180;
+      ang = (prev[0] + dAng * ease) * Math.PI / 180;
+      radius = prev[1] + (cur[1] - prev[1]) * ease;
+      height = prev[2] + (cur[2] - prev[2]) * ease;
+      targetY = prev[3] + (cur[3] - prev[3]) * ease;
+      fov = prev[4] + (cur[4] - prev[4]) * ease;
+      /* slow push-in inside the shot */
+      radius *= 1 - 0.08 * ((state.time % shotSec) / shotSec);
+    }
+    camera.position.set(Math.sin(ang) * radius, height, Math.cos(ang) * radius);
+    camera.lookAt(0, targetY, 0);
+    if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
   } else {
     controls.enabled = true;
     if (camera.fov !== 40 && state.mode !== 'vmd') { camera.fov = 40; camera.updateProjectionMatrix(); }
@@ -1232,7 +1384,7 @@ addEventListener('pointerdown', () => {
   if (cam === 'close') { camera.position.set(0, 1.45, 1.7); controls.target.set(0, 1.15, 0); }
   if (cam === 'top') camera.position.set(0, 4.2, 2.2);
 }
-window.__stageTest = { state, scene, camera, renderer, sampleDance, parseVmd, poseFromVmd,
+window.__stageTest = { state, scene, camera, renderer, sampleDance, parseVmd, poseFromVmd, mergeVmds, setTheme,
   seekTo, setPlaying, getRig: () => rig };
 animate();
 </script>
