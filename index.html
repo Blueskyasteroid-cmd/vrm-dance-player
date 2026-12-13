@@ -109,6 +109,7 @@ body.dragging #dropHint{display:flex}
     <button class="filebtn" id="vrmBtn" type="button"><b>VRMモデルを選ぶ</b><span id="vrmName">未選択（マネキン表示中）</span></button>
     <button class="filebtn" id="motionBtn" type="button"><b>モーションを選ぶ</b><span id="motionName">VMD（複数・zip合体可）／VRMA・未選択</span></button>
     <button class="filebtn" id="audioBtn" type="button"><b>音楽を選ぶ</b><span id="audioName">mp3／wav／m4a・未選択</span></button>
+    <button class="filebtn" id="stageBtn" type="button"><b>ステージを選ぶ</b><span id="stageName">PMX（zip可）・未選択</span></button>
   </div>
   <p class="note">画面へドラッグ＆ドロップでも読み込めます。ファイルはこの端末の中だけで処理され、どこへも送信されません。モデル・モーションの利用規約は配布元に従ってください。</p>
 
@@ -143,6 +144,9 @@ body.dragging #dropHint{display:flex}
   <input type="range" id="motionOffset" min="-200" max="200" step="5" value="0">
   <label class="check"><input type="checkbox" id="camMotion" checked> VMDのカメラモーションを使う</label>
   <label class="check"><input type="checkbox" id="legIk" checked> VMDの足IKを解く</label>
+  <label class="check"><input type="checkbox" id="stageOn" checked> 読み込んだステージを表示</label>
+  <label class="slider">ステージの大きさ <output id="stageScaleOut">100%</output></label>
+  <input type="range" id="stageScale" min="40" max="220" step="5" value="100">
   <div class="swatches" id="bgRow">
     <button type="button" class="swatch on" data-bg="crimson" style="background:linear-gradient(160deg,#3a0a12,#850c1c)" aria-label="深紅"></button>
     <button type="button" class="swatch" data-bg="purple" style="background:linear-gradient(160deg,#241430,#563263)" aria-label="紫"></button>
@@ -963,6 +967,7 @@ function pick(kind, accept) { pickKind = kind; fileInput.accept = accept; fileIn
 $('vrmBtn').addEventListener('click', () => pick('vrm', '.vrm'));
 $('motionBtn').addEventListener('click', () => pick('motion', '.vmd,.vrma,.zip'));
 $('audioBtn').addEventListener('click', () => pick('audio', 'audio/*,.mp3,.wav,.m4a,.ogg,.flac'));
+$('stageBtn').addEventListener('click', () => pick('stage', '.pmx,.zip'));
 fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFiles([...fileInput.files]); });
 
 let dragDepth = 0;
@@ -1021,7 +1026,7 @@ async function unzipFiles(file) {
     off += 46 + nameLen + extraLen + commentLen;
     const base = name.split('/').pop();
     if (!base || name.endsWith('/')) continue;
-    if (!/\.(vmd|vrma|vrm|mp3|wav|m4a|ogg|flac|aac)$/i.test(base)) continue;
+    if (!/\.(vmd|vrma|vrm|pmx|mp3|wav|m4a|ogg|flac|aac|png|jpe?g|bmp|tga|dds|sph|spa)$/i.test(base)) continue;
     const lNameLen = view.getUint16(localOff + 26, true);
     const lExtraLen = view.getUint16(localOff + 28, true);
     const dataStart = localOff + 30 + lNameLen + lExtraLen;
@@ -1035,7 +1040,7 @@ async function unzipFiles(file) {
     } else throw new Error('対応していないzip圧縮形式です（パスワード付きzipは解凍してから落としてください）');
     out.push(new File([data], base));
   }
-  if (!out.length) throw new Error('zipの中にVMD／VRM／音楽ファイルが見つかりませんでした');
+  if (!out.length) throw new Error('zipの中にVMD／VRM／PMX／音楽ファイルが見つかりませんでした');
   return out;
 }
 async function handleFiles(files) {
@@ -1046,14 +1051,19 @@ async function handleFiles(files) {
       catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
     } else expanded.push(file);
   }
+  for (const f of expanded) {
+    if (/\.(png|jpe?g|bmp|tga|dds|sph|spa)$/i.test(f.name))
+      texturePool.set(f.name.toLowerCase(), f);
+  }
   const order = (f) => {
     const ext = f.name.split('.').pop().toLowerCase();
-    return ext === 'vrm' ? 0 : (ext === 'vmd' || ext === 'vrma') ? 1 : 2;
+    return ext === 'vrm' ? 0 : ext === 'pmx' ? 1 : (ext === 'vmd' || ext === 'vrma') ? 2 : 3;
   };
   const sorted = expanded.sort((a, b) => order(a) - order(b));
   const vmdFiles = sorted.filter(f => /\.vmd$/i.test(f.name));
-  const others = sorted.filter(f => !/\.vmd$/i.test(f.name));
-  for (const file of others.filter(f => order(f) === 0)) {
+  const others = sorted.filter(f => !/\.vmd$/i.test(f.name) &&
+    !/\.(png|jpe?g|bmp|tga|dds|sph|spa)$/i.test(f.name));
+  for (const file of others.filter(f => order(f) <= 1)) {
     try { await handleFile(file); }
     catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
   }
@@ -1061,7 +1071,7 @@ async function handleFiles(files) {
     try { await loadVmdFiles(vmdFiles); }
     catch (err) { console.error(err); toast('VMDを読み込めませんでした：' + err.message, 6000); }
   }
-  for (const file of others.filter(f => order(f) !== 0)) {
+  for (const file of others.filter(f => order(f) > 1)) {
     try { await handleFile(file); }
     catch (err) { console.error(err); toast(file.name + ' を読み込めませんでした：' + err.message, 6000); }
   }
@@ -1073,10 +1083,154 @@ async function handleFile(file) {
   if (ext === 'vrma') return loadVrma(file);
   if (['mp3','wav','m4a','ogg','flac','aac'].includes(ext) || file.type.startsWith('audio/'))
     return loadAudio(file);
-  if (ext === 'pmx' || ext === 'pmd')
-    throw new Error('PMX／PMDモデルには未対応です。VRMモデルを選んでください');
-  throw new Error('対応していない形式です（.vrm / .vmd / .vrma / 音楽ファイル）');
+  if (ext === 'pmx') return loadStage(file);
+  if (ext === 'pmd')
+    throw new Error('PMDには未対応です。ステージはPMX、モデルはVRMを選んでください');
+  throw new Error('対応していない形式です（.vrm / .vmd / .vrma / .pmx / 音楽ファイル）');
 }
+/* ---------- PMX stage (static geometry only) ---------- */
+const texturePool = new Map();
+let stageGroup = null;
+function parsePmx(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const magic = new TextDecoder('ascii').decode(bytes.subarray(0, 4));
+  if (magic !== 'PMX ') throw new Error('PMXファイルではないようです');
+  const version = view.getFloat32(4, true);
+  if (version < 2) throw new Error('PMX 2.0形式のみ対応しています');
+  let off = 8;
+  const globalsCount = bytes[off++];
+  const g = bytes.subarray(off, off + globalsCount); off += globalsCount;
+  const encoding = g[0], addUv = g[1];
+  const idxSize = [g[2], g[3], g[4], g[5], g[6], g[7]]; // vertex,texture,material,bone,morph,rigid
+  const decoder = new TextDecoder(encoding === 0 ? 'utf-16le' : 'utf-8');
+  const readText = () => {
+    const len = view.getInt32(off, true); off += 4;
+    const t = decoder.decode(bytes.subarray(off, off + len)); off += len;
+    return t;
+  };
+  const readIndex = (size, signed = true) => {
+    let v;
+    if (size === 1) v = signed ? view.getInt8(off) : bytes[off];
+    else if (size === 2) v = signed ? view.getInt16(off, true) : view.getUint16(off, true);
+    else v = view.getInt32(off, true);
+    off += size; return v;
+  };
+  readText(); readText(); readText(); readText(); // name, nameEn, comment, commentEn
+  const vCount = view.getInt32(off, true); off += 4;
+  const positions = new Float32Array(vCount * 3);
+  const normals = new Float32Array(vCount * 3);
+  const uvs = new Float32Array(vCount * 2);
+  for (let i = 0; i < vCount; i++) {
+    positions.set([view.getFloat32(off, true), view.getFloat32(off + 4, true),
+      view.getFloat32(off + 8, true)], i * 3); off += 12;
+    normals.set([view.getFloat32(off, true), view.getFloat32(off + 4, true),
+      view.getFloat32(off + 8, true)], i * 3); off += 12;
+    uvs.set([view.getFloat32(off, true), view.getFloat32(off + 4, true)], i * 2); off += 8;
+    off += addUv * 16;
+    const weightType = bytes[off++];
+    if (weightType === 0) off += idxSize[3];
+    else if (weightType === 1) off += idxSize[3] * 2 + 4;
+    else if (weightType === 2) off += idxSize[3] * 4 + 16;
+    else if (weightType === 3) off += idxSize[3] * 2 + 4 + 36;
+    else if (weightType === 4) off += idxSize[3] * 4 + 16;
+    off += 4; // edge scale
+  }
+  const fCount = view.getInt32(off, true); off += 4;
+  const indices = new Uint32Array(fCount);
+  for (let i = 0; i < fCount; i++) indices[i] = readIndex(idxSize[0], false);
+  const tCount = view.getInt32(off, true); off += 4;
+  const textures = [];
+  for (let i = 0; i < tCount; i++) textures.push(readText());
+  const mCount = view.getInt32(off, true); off += 4;
+  const materials = [];
+  for (let i = 0; i < mCount; i++) {
+    const name = readText(); readText();
+    const diffuse = [0, 1, 2, 3].map(k => view.getFloat32(off + k * 4, true)); off += 16;
+    off += 12 + 4 + 12; // specular, shininess, ambient
+    const flags = bytes[off++];
+    off += 16 + 4; // edge color, edge size
+    const texIndex = readIndex(idxSize[1]);
+    readIndex(idxSize[1]); off += 1; // sphere texture, sphere mode
+    const toonShared = bytes[off++];
+    if (toonShared === 0) readIndex(idxSize[1]); else off += 1;
+    readText(); // memo
+    const faceCount = view.getInt32(off, true); off += 4;
+    materials.push({ name, diffuse, flags, texIndex, faceCount });
+  }
+  return { positions, normals, uvs, indices, textures, materials };
+}
+async function loadStageTexture(path) {
+  const base = path.split(/[\\/]/).pop().toLowerCase();
+  const file = texturePool.get(base);
+  if (!file) return null;
+  try {
+    let texture;
+    if (/\.tga$/i.test(base)) {
+      const { TGALoader } = await import('three/addons/loaders/TGALoader.js');
+      texture = await new TGALoader().loadAsync(URL.createObjectURL(file));
+    } else {
+      texture = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(file));
+    }
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    return texture;
+  } catch (e) { console.warn('texture failed', path, e); return null; }
+}
+async function loadStage(file) {
+  const pmx = parsePmx(await file.arrayBuffer());
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pmx.positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(pmx.normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(pmx.uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(pmx.indices, 1));
+  const mats = [];
+  let start = 0;
+  for (const m of pmx.materials) {
+    geo.addGroup(start, m.faceCount, mats.length);
+    start += m.faceCount;
+    const texPath = m.texIndex >= 0 ? pmx.textures[m.texIndex] : null;
+    const map = texPath ? await loadStageTexture(texPath) : null;
+    const alpha = m.diffuse[3];
+    mats.push(new THREE.MeshStandardMaterial({
+      color: new THREE.Color(m.diffuse[0], m.diffuse[1], m.diffuse[2]),
+      emissive: new THREE.Color(m.diffuse[0] * 0.55, m.diffuse[1] * 0.55, m.diffuse[2] * 0.55),
+      emissiveMap: map,
+      map, transparent: alpha < 0.999, opacity: alpha,
+      alphaTest: map ? 0.02 : 0,
+      side: (m.flags & 1) ? THREE.DoubleSide : THREE.FrontSide,
+      roughness: 0.85, metalness: 0
+    }));
+  }
+  const mesh = new THREE.Mesh(geo, mats);
+  mesh.receiveShadow = true;
+  const group = new THREE.Group();
+  group.add(mesh);
+  group.scale.setScalar(0.08 * ($('stageScale').value / 100));
+  group.rotation.y = Math.PI;
+  group.visible = $('stageOn').checked;
+  if (stageGroup) scene.remove(stageGroup);
+  stageGroup = group;
+  scene.add(group);
+  setBuiltinStageVisible(!group.visible);
+  $('stageName').textContent = file.name;
+  toast('ステージ「' + file.name + '」を読み込みました');
+}
+function setBuiltinStageVisible(v) {
+  floor.visible = platform.visible = ring.visible = ring2.visible = v;
+}
+$('stageOn').addEventListener('change', (e) => {
+  if (stageGroup) {
+    stageGroup.visible = e.target.checked;
+    setBuiltinStageVisible(!e.target.checked);
+  }
+});
+$('stageScale').addEventListener('input', (e) => {
+  $('stageScaleOut').textContent = e.target.value + '%';
+  if (stageGroup) stageGroup.scale.setScalar(0.08 * (e.target.value / 100));
+});
 function loadAudio(file) {
   if (audio.src) URL.revokeObjectURL(audio.src);
   audio.src = URL.createObjectURL(file);
@@ -1384,7 +1538,7 @@ addEventListener('pointerdown', () => {
   if (cam === 'close') { camera.position.set(0, 1.45, 1.7); controls.target.set(0, 1.15, 0); }
   if (cam === 'top') camera.position.set(0, 4.2, 2.2);
 }
-window.__stageTest = { state, scene, camera, renderer, sampleDance, parseVmd, poseFromVmd, mergeVmds, setTheme,
+window.__stageTest = { state, scene, camera, renderer, sampleDance, parseVmd, poseFromVmd, mergeVmds, setTheme, parsePmx, getStage: () => stageGroup,
   seekTo, setPlaying, getRig: () => rig };
 animate();
 </script>
