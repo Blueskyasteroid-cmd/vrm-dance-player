@@ -154,6 +154,7 @@ body.dragging #dropHint{display:flex}
     <button type="button" class="swatch" data-bg="white" style="background:linear-gradient(160deg,#cfc9bd,#e8e4dc)" aria-label="白"></button>
     <button type="button" class="swatch" data-bg="black" style="background:linear-gradient(160deg,#000,#26222a)" aria-label="黒"></button>
     <button type="button" class="swatch" data-bg="dokuhebi" style="background:linear-gradient(160deg,#06150c,#1d7a3a 55%,#563263)" aria-label="ドクヘビ（毒緑×紫）"></button>
+    <button type="button" class="swatch" data-bg="aka" style="background:linear-gradient(160deg,#ff1a2e,#c40018)" aria-label="鮮烈な真っ赤"></button>
   </div>
   <div class="row" style="margin-top:10px">
     <button type="button" id="camReset">カメラを正面へ</button>
@@ -305,7 +306,8 @@ const THEMES = {
   blue:    { top: 0x081826, bottom: 0x2a6ea6, fog: 0x0b1a28, ring: 0x7fd4ff, rim: 0x5db9ff, floor: 0x1a2430 },
   white:   { top: 0x8f887b, bottom: 0xe8e4dc, fog: 0xcfc9bd, ring: 0x850c1c, rim: 0xff8fa0, floor: 0xb8b0a2 },
   black:   { top: 0x000000, bottom: 0x26222a, fog: 0x0a090c, ring: 0xe8e4dc, rim: 0xff5d73, floor: 0x171417 },
-  dokuhebi:{ top: 0x04120a, bottom: 0x14532d, fog: 0x071a10, ring: 0x7dff6a, rim: 0x9dff57, floor: 0x10241a, decor: true }
+  dokuhebi:{ top: 0x04120a, bottom: 0x14532d, fog: 0x071a10, ring: 0x7dff6a, rim: 0x9dff57, floor: 0x10241a, decor: true },
+  aka:     { top: 0xff1a2e, bottom: 0xc40018, fog: 0x8f0016, ring: 0xffffff, rim: 0xffd6da, floor: 0x5c0010 }
 };
 function setTheme(name) {
   const t = THEMES[name]; if (!t) return;
