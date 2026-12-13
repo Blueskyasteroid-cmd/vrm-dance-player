@@ -142,6 +142,8 @@ body.dragging #dropHint{display:flex}
   </select>
   <label class="slider">モーションずれ調整 <output id="offsetOut">0.00秒</output></label>
   <input type="range" id="motionOffset" min="-200" max="200" step="5" value="0">
+  <label class="slider">カメラの高さ調整 <output id="camHeightOut">0.00</output></label>
+  <input type="range" id="camHeight" min="-100" max="100" step="5" value="0">
   <label class="check"><input type="checkbox" id="camMotion" checked> VMDのカメラモーションを使う</label>
   <label class="check"><input type="checkbox" id="legIk" checked> VMDの足IKを解く</label>
   <label class="check"><input type="checkbox" id="stageOn" checked> 読み込んだステージを表示</label>
@@ -856,7 +858,7 @@ const state = {
   mode: 'dance', dance: 'pop', bpm: 128, playing: true,
   rawTime: 0, time: 0, speed: 1, loop: true,
   vmd: null, vmdName: '', vrmaAnim: null, vrmaName: '', vrmaDuration: 0,
-  mixer: null, action: null, pendingVrma: null, audioName: '', motionOffset: 0
+  mixer: null, action: null, pendingVrma: null, audioName: '', motionOffset: 0, camHeight: 0
 };
 const audio = $('audio');
 let audioCtx = null, gainNode = null, analyser = null, lipLevel = 0;
@@ -932,6 +934,10 @@ $('danceRow').addEventListener('click', (e) => {
 });
 $('bpm').addEventListener('input', (e) => {
   state.bpm = +e.target.value; $('bpmOut').textContent = state.bpm + ' BPM';
+});
+$('camHeight').addEventListener('input', (e) => {
+  state.camHeight = +e.target.value / 100;
+  $('camHeightOut').textContent = (state.camHeight >= 0 ? '+' : '') + state.camHeight.toFixed(2);
 });
 $('motionOffset').addEventListener('input', (e) => {
   state.motionOffset = +e.target.value / 100;
@@ -1437,8 +1443,9 @@ function animate() {
     ? cameraFromVmd(state.vmd, motionTime) : null;
   if (vmdCam) {
     controls.enabled = false;
-    camera.position.copy(vmdCam.position);
-    camera.lookAt(vmdCam.target);
+    camera.position.copy(vmdCam.position); camera.position.y += state.camHeight;
+    const camTarget = vmdCam.target.clone(); camTarget.y += state.camHeight;
+    camera.lookAt(camTarget);
     if (Math.abs(camera.fov - vmdCam.fov) > 0.1) {
       camera.fov = vmdCam.fov; camera.updateProjectionMatrix();
     }
